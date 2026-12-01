@@ -46,8 +46,8 @@ fi
 if [ ! -d ".venv" ]; then
     python3 -m venv --system-site-packages .venv
 fi
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install --upgrade pip >/dev/null
+.venv/bin/pip install -e .
 
 make install-extension
 

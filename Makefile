@@ -7,7 +7,7 @@ BIN_DIR := $(HOME)/.local/bin
 VENV_BIN := $(abspath .venv/bin/mini-ai-panel)
 PYTHON ?= .venv/bin/python
 
-.PHONY: install install-extension uninstall-extension run run-hidden test lint typecheck check live-check
+.PHONY: install install-extension uninstall-extension run run-hidden test lint typecheck check
 
 install:
 	./scripts/install.sh --skip-deps
@@ -15,7 +15,13 @@ install:
 install-extension:
 	mkdir -p "$(EXT_DIR)" "$(APP_DIR)" "$(AUTOSTART_DIR)" "$(ICON_DIR)" "$(BIN_DIR)"
 	@if [ -x "$(VENV_BIN)" ]; then ln -sf "$(VENV_BIN)" "$(BIN_DIR)/mini-ai-panel"; fi
-	cp extension/metadata.json extension/extension.js "$(EXT_DIR)/"
+	cp extension/metadata.json "$(EXT_DIR)/metadata.json"
+	@SHELL_MAJOR=$$(gnome-shell --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\)\..*/\1/p'); \
+	if [ -n "$$SHELL_MAJOR" ] && [ "$$SHELL_MAJOR" -lt 45 ]; then \
+		cp extension/extension-legacy.js "$(EXT_DIR)/extension.js"; \
+	else \
+		cp extension/extension.js "$(EXT_DIR)/extension.js"; \
+	fi
 	cp packaging/io.github.mini-ai-panel.svg "$(ICON_DIR)/io.github.mini-ai-panel.svg"
 	sed "s|^Exec=mini-ai-panel$$|Exec=$(BIN_DIR)/mini-ai-panel|" packaging/io.github.mini-ai-panel.desktop > "$(APP_DIR)/io.github.mini-ai-panel.desktop"
 	sed "s|^Exec=mini-ai-panel$$|Exec=$(BIN_DIR)/mini-ai-panel --hidden|" packaging/io.github.mini-ai-panel.desktop > "$(AUTOSTART_DIR)/io.github.mini-ai-panel.desktop"
@@ -36,9 +42,6 @@ run:
 
 run-hidden:
 	$(PYTHON) -m mini_ai_panel.main --hidden
-
-live-check:
-	$(PYTHON) scripts/test_live_apis.py
 
 test:
 	$(PYTHON) -m pytest --cov=mini_ai_panel --cov-fail-under=80

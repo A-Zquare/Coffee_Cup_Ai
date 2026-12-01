@@ -86,6 +86,30 @@ export default class MiniAIPanelExtension extends Extension {
             this._rightBoxPosition(),
             'right'
         );
+        this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
+            this._anchorIfAssistant(win);
+        });
+    }
+
+    _anchorIfAssistant(win) {
+        if (!win)
+            return;
+        const wmClass = (win.get_wm_class() || '').toLowerCase();
+        const title = (win.get_title() || '').toLowerCase();
+        if (!wmClass.includes('mini-ai-panel') && !title.includes('mini ai'))
+            return;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            const monitor = Main.layoutManager.primaryMonitor;
+            if (!monitor)
+                return GLib.SOURCE_REMOVE;
+            const rect = win.get_frame_rect();
+            const panelHeight = Main.panel.height || 28;
+            const x = monitor.x + monitor.width - rect.width - 8;
+            const y = monitor.y + panelHeight + 6;
+            win.move_frame(false, x, y);
+            win.make_above();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _rightBoxPosition() {
@@ -100,6 +124,10 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     disable() {
+        if (this._windowCreatedId) {
+            global.display.disconnect(this._windowCreatedId);
+            this._windowCreatedId = 0;
+        }
         if (this._indicator) {
             this._indicator.destroy();
             this._indicator = null;
@@ -107,16 +135,13 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     _runtimeFile(name) {
-        const runtimeDir = GLib.get_user_runtime_dir();
-        return GLib.build_filenamev([runtimeDir, name]);
+        return GLib.build_filenamev([GLib.get_user_runtime_dir(), name]);
     }
 
     _isAssistantRunning() {
-        const sockPath = this._runtimeFile(SOCKET_NAME);
-        const lockPath = this._runtimeFile(LOCK_NAME);
         return (
-            GLib.file_test(sockPath, GLib.FileTest.EXISTS) ||
-            GLib.file_test(lockPath, GLib.FileTest.EXISTS)
+            GLib.file_test(this._runtimeFile(SOCKET_NAME), GLib.FileTest.EXISTS) ||
+            GLib.file_test(this._runtimeFile(LOCK_NAME), GLib.FileTest.EXISTS)
         );
     }
 
@@ -131,8 +156,7 @@ export default class MiniAIPanelExtension extends Extension {
             const client = new Gio.SocketClient();
             const conn = client.connect(address, null);
             const out = conn.get_output_stream();
-            const payload = `${JSON.stringify({type: command})}\n`;
-            out.write_all(payload, null);
+            out.write_all(`${JSON.stringify({type: command})}\n`, null);
             conn.close(null);
             return true;
         } catch (err) {

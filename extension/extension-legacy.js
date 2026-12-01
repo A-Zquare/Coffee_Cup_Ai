@@ -1,0 +1,194 @@
+/* exported init */
+const {Clutter, Gio, GLib, GObject, St} = imports.gi;
+const ByteArray = imports.byteArray;
+
+const Main = imports.ui.main;
+const PanelMenu = imports.ui.panelMenu;
+const PopupMenu = imports.ui.popupMenu;
+const ExtensionUtils = imports.misc.extensionUtils;
+
+const DESKTOP_ID = 'io.github.mini-ai-panel.desktop';
+const SOCKET_NAME = 'mini-ai-panel.sock';
+const LOCK_NAME = 'mini-ai-panel.lock';
+
+const AssistantPanelButton = GObject.registerClass(
+    class AssistantPanelButton extends PanelMenu.Button {
+        _init(extension) {
+            super._init(0.0, 'Mini AI Assistant', false);
+            this._extension = extension;
+
+            const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
+            const icon = new St.Icon({
+                icon_name: 'chat-message-new-symbolic',
+                style_class: 'system-status-icon',
+            });
+            box.add_child(icon);
+            this.add_child(box);
+
+            this.accessible_name = 'Mini AI Assistant — Open New, Recent, Old, Search Panel';
+            this._buildRightClickMenu();
+        }
+
+        _buildRightClickMenu() {
+            const openItem = new PopupMenu.PopupMenuItem('Open Assistant');
+            openItem.connect('activate', () => {
+                this._extension.triggerAssistant('toggle');
+            });
+            this.menu.addMenuItem(openItem);
+
+            const newItem = new PopupMenu.PopupMenuItem('New Conversation');
+            newItem.connect('activate', () => {
+                this._extension.triggerAssistant('new_conversation');
+            });
+            this.menu.addMenuItem(newItem);
+
+            const quitItem = new PopupMenu.PopupMenuItem('Quit Assistant');
+            quitItem.connect('activate', () => {
+                this._extension.sendIfRunning('quit');
+            });
+            this.menu.addMenuItem(quitItem);
+        }
+
+        vfunc_event(event) {
+            if (event.type() === Clutter.EventType.TOUCH_BEGIN) {
+                this.menu.close();
+                this._extension.triggerAssistant('toggle');
+                return Clutter.EVENT_STOP;
+            }
+            if (event.type() === Clutter.EventType.BUTTON_PRESS) {
+                const button = event.get_button();
+                if (button === 1) {
+                    this.menu.close();
+                    this._extension.triggerAssistant('toggle');
+                    return Clutter.EVENT_STOP;
+                }
+                if (button === 3) {
+                    this.menu.toggle();
+                    return Clutter.EVENT_STOP;
+                }
+            }
+            return super.vfunc_event(event);
+        }
+    }
+);
+
+class MiniAIPanelLegacyExtension {
+    constructor() {
+        this._indicator = null;
+        this._windowCreatedId = 0;
+    }
+
+    enable() {
+        const meta = ExtensionUtils.getCurrentExtension();
+        this._indicator = new AssistantPanelButton(this);
+        Main.panel.addToStatusArea(
+            meta.uuid,
+            this._indicator,
+            this._rightBoxPosition(),
+            'right'
+        );
+        this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
+            this._anchorIfAssistant(win);
+        });
+    }
+
+    _anchorIfAssistant(win) {
+        if (!win)
+            return;
+        const wmClass = (win.get_wm_class() || '').toLowerCase();
+        const title = (win.get_title() || '').toLowerCase();
+        if (!wmClass.includes('mini-ai-panel') && !title.includes('mini ai'))
+            return;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            const monitor = Main.layoutManager.primaryMonitor;
+            if (!monitor)
+                return GLib.SOURCE_REMOVE;
+            const rect = win.get_frame_rect();
+            const panelHeight = Main.panel.height || 28;
+            const x = monitor.x + monitor.width - rect.width - 8;
+            const y = monitor.y + panelHeight + 6;
+            win.move_frame(false, x, y);
+            win.make_above();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _rightBoxPosition() {
+        const rightBox = Main.panel._rightBox;
+        const a11y = Main.panel.statusArea.a11y;
+        const quickSettings = Main.panel.statusArea.quickSettings;
+        const aggregate = Main.panel.statusArea.aggregateMenu;
+        const anchor = (a11y && a11y.container) ||
+            (quickSettings && quickSettings.container) ||
+            (aggregate && aggregate.container);
+        if (!rightBox || !anchor)
+            return 0;
+        const idx = rightBox.get_children().indexOf(anchor);
+        return idx >= 0 ? idx : 0;
+    }
+
+    disable() {
+        if (this._windowCreatedId) {
+            global.display.disconnect(this._windowCreatedId);
+            this._windowCreatedId = 0;
+        }
+        if (this._indicator) {
+            this._indicator.destroy();
+            this._indicator = null;
+        }
+    }
+
+    _runtimeFile(name) {
+        return GLib.build_filenamev([GLib.get_user_runtime_dir(), name]);
+    }
+
+    _isAssistantRunning() {
+        return (
+            GLib.file_test(this._runtimeFile(SOCKET_NAME), GLib.FileTest.EXISTS) ||
+            GLib.file_test(this._runtimeFile(LOCK_NAME), GLib.FileTest.EXISTS)
+        );
+    }
+
+    sendIfRunning(command) {
+        if (!this._isAssistantRunning())
+            return false;
+        const sockPath = this._runtimeFile(SOCKET_NAME);
+        if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS))
+            return false;
+        try {
+            const address = Gio.UnixSocketAddress.new(sockPath);
+            const client = new Gio.SocketClient();
+            const conn = client.connect(address, null);
+            const out = conn.get_output_stream();
+            const payload = ByteArray.fromString(`${JSON.stringify({type: command})}\n`);
+            out.write_all(payload, null);
+            conn.close(null);
+            return true;
+        } catch (err) {
+            logError(err, 'Mini AI IPC send failed');
+            return false;
+        }
+    }
+
+    triggerAssistant(command) {
+        if (this.sendIfRunning(command))
+            return;
+        try {
+            const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
+            if (appInfo) {
+                appInfo.launch([], null);
+                return;
+            }
+            const binPath =
+                GLib.find_program_in_path('mini-ai-panel') ||
+                GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'mini-ai-panel']);
+            Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
+        } catch (err) {
+            logError(err, 'Mini AI launch failed');
+        }
+    }
+}
+
+function init() {
+    return new MiniAIPanelLegacyExtension();
+}

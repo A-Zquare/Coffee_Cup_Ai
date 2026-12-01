@@ -42,6 +42,10 @@ class SQLiteConnectionManager:
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA busy_timeout=5000")
+            conn.execute("PRAGMA cache_size=-2000")
+            conn.execute("PRAGMA temp_store=MEMORY")
+            conn.execute("PRAGMA mmap_size=0")
+            conn.execute("PRAGMA journal_size_limit=4194304")
         except sqlite3.Error as exc:
             raise PersistenceError(f"Failed to open SQLite database: {exc}") from exc
 

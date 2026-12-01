@@ -25,6 +25,7 @@ from mini_ai_panel.domain.exceptions import (
 from mini_ai_panel.domain.models import PromptMessage, get_provider_preset
 
 DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
+DEFAULT_LIMITS = httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=30.0)
 
 
 def _raise_for_status(status_code: int, provider_name: str) -> None:
@@ -56,6 +57,7 @@ class BaseHttpProvider:
         self._base_url = base_url.rstrip("/")
         self._secret_store = secret_store
         self._external_client = client
+        self._shared_client: httpx.AsyncClient | None = None
         self._max_retries = max_retries
 
     @property
@@ -86,7 +88,19 @@ class BaseHttpProvider:
     def _build_client(self) -> tuple[httpx.AsyncClient, bool]:
         if self._external_client is not None:
             return self._external_client, False
-        return httpx.AsyncClient(verify=True, timeout=DEFAULT_TIMEOUT), True
+        if self._shared_client is None or self._shared_client.is_closed:
+            self._shared_client = httpx.AsyncClient(
+                verify=True,
+                timeout=DEFAULT_TIMEOUT,
+                limits=DEFAULT_LIMITS,
+            )
+        return self._shared_client, False
+
+    async def aclose(self) -> None:
+        """Close the pooled HTTP client if owned by this provider."""
+        if self._shared_client is not None and not self._shared_client.is_closed:
+            await self._shared_client.aclose()
+            self._shared_client = None
 
     def _get_api_key(self) -> str:
         self.validate_config()
@@ -266,6 +280,31 @@ class GroqProvider(OpenAICompatibleProvider):
         )
 
 
+class OpenAIProvider(OpenAICompatibleProvider):
+    """OpenAI Chat Completions API adapter."""
+
+    def __init__(
+        self,
+        secret_store: SecretStoreProtocol,
+        model: str = "gpt-4o-mini",
+        base_url: str = "https://api.openai.com/v1",
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        super().__init__(
+            name="openai",
+            model=model,
+            base_url=base_url,
+            secret_store=secret_store,
+            capabilities=ProviderCapabilities(
+                streaming=True,
+                function_calling=True,
+                structured_output=True,
+                context_length=128000,
+            ),
+            client=client,
+        )
+
+
 class GeminiProvider(BaseHttpProvider):
     """Google Gemini Generative Language API adapter."""
 
@@ -396,10 +435,13 @@ def create_provider(
     if preset is None:
         raise ProviderError(f"Unsupported AI provider: {provider_name}")
     resolved_model = (model or "").strip() or preset.default_model
-    provider_map: dict[str, type[NvidiaNimProvider | GroqProvider | GeminiProvider]] = {
+    provider_map: dict[
+        str, type[NvidiaNimProvider | GroqProvider | GeminiProvider | OpenAIProvider]
+    ] = {
         "nvidia-nim": NvidiaNimProvider,
         "groq": GroqProvider,
         "gemini": GeminiProvider,
+        "openai": OpenAIProvider,
     }
     cls = provider_map[preset.name]
     return cls(secret_store=secret_store, model=resolved_model, client=client)

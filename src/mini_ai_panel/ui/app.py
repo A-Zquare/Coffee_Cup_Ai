@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
@@ -56,7 +57,13 @@ def _default_config_dir() -> Path:
 
 
 def _default_migrations_dir() -> Path:
-    return Path(__file__).resolve().parents[3] / "migrations"
+    pkg_local = Path(__file__).resolve().parents[3] / "migrations"
+    if pkg_local.is_dir():
+        return pkg_local
+    sys_dir = Path("/usr/share/coffee-ai-panel/migrations")
+    if sys_dir.is_dir():
+        return sys_dir
+    return pkg_local
 
 
 class AssistantApplication(Adw.Application):
@@ -67,8 +74,9 @@ class AssistantApplication(Adw.Application):
         db_path: Path | None = None,
         migrations_dir: Path | None = None,
         start_hidden: bool = False,
+        application_id: str = APP_ID,
     ) -> None:
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.FLAGS_NONE)
         self._db_path = db_path
         self._migrations_dir = migrations_dir
         self._start_hidden = start_hidden
@@ -112,8 +120,15 @@ class AssistantApplication(Adw.Application):
 
         optimistic = OptimisticStateCoordinator(conv_repo, msg_repo)
         memory_svc = MemoryService(msg_repo, sum_repo, mem_repo)
-        # Strictly store/read API keys via GNOME Keyring only (never local files).
-        self._secret_store = SecretServiceStore(fallback_path=None, allow_env_fallback=False)
+        # Prefer GNOME Keyring; fall back to 0600 Fernet-encrypted file if Keyring is unavailable.
+        fallback_secrets = (
+            self._db_path.parent / "secrets.enc"
+            if self._db_path is not None
+            else _default_config_dir() / "secrets.enc"
+        )
+        self._secret_store = SecretServiceStore(
+            fallback_path=fallback_secrets, allow_env_fallback=False
+        )
         conv_repo.prune(max_conversations=500)
 
         saved_provider, saved_model = self._load_provider_settings()
@@ -188,9 +203,13 @@ class AssistantApplication(Adw.Application):
             return
         if api_key:
             self._secret_store.set_secret(provider_name, api_key)
+        old_provider = getattr(self._chat_svc, "_provider", None)
         provider = create_provider(provider_name, self._secret_store, model=model)
         self._chat_svc.set_provider(provider)
         self._save_provider_settings(provider.name, provider.model)
+        aclose = getattr(old_provider, "aclose", None)
+        if callable(aclose) and self._bridge is not None:
+            self._bridge.submit(aclose())
 
     def do_activate(self) -> None:
         """Show or raise the panel window and start the IPC listener once."""
@@ -214,14 +233,22 @@ class AssistantApplication(Adw.Application):
         self._window.present()
 
     def do_shutdown(self) -> None:
-        """Stop IPC server, asyncio loop, and SQLite connections on exit."""
-        if self._ipc_server is not None and self._bridge is not None:
-            fut = self._bridge.submit(self._ipc_server.stop())
-            try:
-                fut.result(timeout=2.0)
-            except Exception as exc:
-                logging.getLogger(__name__).debug("IPC shutdown error: %s", exc)
+        """Stop IPC server, HTTP clients, asyncio loop, and SQLite connections on exit."""
         if self._bridge is not None:
+            if self._chat_svc is not None:
+                provider = getattr(self._chat_svc, "_provider", None)
+                aclose = getattr(provider, "aclose", None)
+                if callable(aclose):
+                    try:
+                        self._bridge.submit(aclose()).result(timeout=1.5)
+                    except Exception as exc:
+                        logging.getLogger(__name__).debug("Provider HTTP close error: %s", exc)
+            if self._ipc_server is not None:
+                fut = self._bridge.submit(self._ipc_server.stop())
+                try:
+                    fut.result(timeout=2.0)
+                except Exception as exc:
+                    logging.getLogger(__name__).debug("IPC shutdown error: %s", exc)
             self._bridge.stop()
         if self._db_manager is not None:
             self._db_manager.close_all()
@@ -237,6 +264,7 @@ class AssistantApplication(Adw.Application):
         if command == "toggle":
             if self._window.is_visible() and self._window.is_active():
                 self._window.set_visible(False)
+                gc.collect()
             else:
                 self._window.present()
         elif command == "new_conversation":

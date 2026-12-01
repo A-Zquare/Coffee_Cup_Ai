@@ -194,8 +194,7 @@ def test_viewmodel_buttons_search_shortcuts_and_malicious_text() -> None:
             win._on_key_pressed(None, Gdk.KEY_Return, 0, Gdk.ModifierType.CONTROL_MASK) is True  # type: ignore[arg-type]
         )
         _flush_gtk()
-        start, end = win.chat_buffer.get_bounds()
-        text = win.chat_buffer.get_text(start, end, True)
+        text = win.get_transcript_text()
         assert "rm -rf / (shown as text only)" in text
         assert vm.props.is_busy is False
 
@@ -245,7 +244,11 @@ def test_asyncio_gtk_bridge_and_application_lifecycle(tmp_path: Path) -> None:
     finally:
         bridge.stop()
 
-    app = AssistantApplication(db_path=tmp_path / "app.db", migrations_dir=MIGRATIONS_DIR)
+    app = AssistantApplication(
+        db_path=tmp_path / "app.db",
+        migrations_dir=MIGRATIONS_DIR,
+        application_id="io.github.mini-ai-panel.lifecycle-test",
+    )
     app.register(None)
     app.do_activate()
     try:

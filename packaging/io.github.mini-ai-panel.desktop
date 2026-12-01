@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Mini AI Assistant
-Comment=Compact GNOME top-panel AI assistant with SQLite memory and FTS5 search
+Name=Coffee AI
+Comment=Coffee — compact top-panel AI assistant popup
 Exec=mini-ai-panel
 Icon=io.github.mini-ai-panel
 Terminal=false

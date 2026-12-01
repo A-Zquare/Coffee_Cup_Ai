@@ -1,8 +1,10 @@
-"""Compact GTK4/Libadwaita assistant popup window with New/Recent/Old/Search panel."""
+"""Compact GNOME Quick-Settings-style GTK4/Libadwaita assistant popup window."""
 
 from __future__ import annotations
 
 import gettext
+import html
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,12 +22,24 @@ from mini_ai_panel.domain.models import (  # noqa: E402
     SearchHit,
     get_provider_preset,
 )
+from mini_ai_panel.ui.coffee_pet import CoffeePetWidget  # noqa: E402
 from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 
 _ = gettext.gettext
 _CSS_LOADED = False
 _STYLE_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
+MAX_VISIBLE_MESSAGES = 60
+
+_CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
+_BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+)\*\*")
+
+
+def _to_safe_pango(text: str) -> str:
+    """Convert basic markdown (**bold**, `code`) to escaped Pango markup safely."""
+    escaped = html.escape(text, quote=False)
+    escaped = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", escaped)
+    return _BOLD_SPAN_RE.sub(r"<b>\1</b>", escaped)
 
 
 def load_css_once() -> None:
@@ -45,60 +59,97 @@ def load_css_once() -> None:
 
 
 class AssistantWindow(Adw.ApplicationWindow):
-    """Compact panel-adjacent assistant window (420x640)."""
+    """Compact panel-adjacent assistant popup (420x640)."""
 
     def __init__(self, application: Adw.Application, view_model: AssistantViewModel) -> None:
-        super().__init__(application=application, title=_("Mini AI Assistant"))
+        super().__init__(application=application, title=_("Coffee"))
         load_css_once()
         self._vm = view_model
         self._allow_quit = False
         self._search_timeout_id: int = 0
+        self._scroll_idle_id: int = 0
         self._settings_dialog: Adw.Window | None = None
         self._memory_list: Gtk.ListBox | None = None
         self._settings_refresh: Any = None
+        self._active_stream_label: Gtk.Label | None = None
+        self._active_stream_chunks: list[str] = []
+        self._transcript_entries: list[str] = []
 
         self.set_default_size(420, 640)
         self.set_size_request(360, 480)
+        self.set_decorated(False)
         self.add_css_class("mini-ai-panel-window")
         self.connect("close-request", self._on_close_request)
 
         self._toast_overlay = Adw.ToastOverlay()
         self.set_content(self._toast_overlay)
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self._toast_overlay.set_child(root)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        shell.add_css_class("mini-ai-popup-shell")
+        shell.set_overflow(Gtk.Overflow.HIDDEN)
+        self._toast_overlay.set_child(shell)
 
-        self._build_header(root)
-        self._build_action_bar(root)
-        self._build_dropdown_panel(root)
-        self._build_chat_area(root)
-        self._build_composer(root)
+        self._build_header(shell)
+        self._build_action_bar(shell)
+        self._build_dropdown_panel(shell)
+        self._build_chat_area(shell)
+        self._build_composer(shell)
         self._install_shortcuts()
         self._bind_view_model()
+        self._refresh_empty_state()
 
     def allow_close_exit(self) -> None:
         """Permit window destruction during explicit Quit."""
         self._allow_quit = True
 
+    def get_transcript_text(self) -> str:
+        """Return plain-text representation of the visible chat transcript."""
+        return "\n\n".join(self._transcript_entries)
+
     def _build_header(self, root: Gtk.Box) -> None:
-        header = Adw.HeaderBar()
-        self._title_widget = Adw.WindowTitle(title=_("Mini AI"), subtitle=self._ready_subtitle())
-        header.set_title_widget(self._title_widget)
+        handle = Gtk.WindowHandle()
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.add_css_class("mini-ai-header")
+        handle.set_child(header)
+
+        self.coffee_pet = CoffeePetWidget(on_pet=self._on_pet_coffee)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title_box.set_hexpand(True)
+
+        self._title_label = Gtk.Label(label=_("Coffee"), xalign=0)
+        self._title_label.add_css_class("mini-ai-title")
+        self._title_label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+
+        self.model_pill_button = Gtk.Button(label=self._ready_subtitle())
+        self.model_pill_button.set_halign(Gtk.Align.START)
+        self.model_pill_button.add_css_class("flat")
+        self.model_pill_button.add_css_class("mini-ai-model-pill")
+        self.model_pill_button.set_tooltip_text(_("Switch provider, model, or API key"))
+        self.model_pill_button.connect("clicked", self._on_settings_clicked)
+
+        title_box.append(self._title_label)
+        title_box.append(self.model_pill_button)
 
         self.spinner = Gtk.Spinner()
-        header.pack_start(self.spinner)
 
         self.settings_button = Gtk.Button(icon_name="emblem-system-symbolic")
-        self.settings_button.set_tooltip_text(_("Provider & Memory Settings"))
+        self.settings_button.add_css_class("flat")
+        self.settings_button.set_tooltip_text(_("Provider & Memory Settings (Ctrl+,)"))
         self.settings_button.connect("clicked", self._on_settings_clicked)
-        header.pack_end(self.settings_button)
 
-        quit_btn = Gtk.Button(icon_name="application-exit-symbolic")
-        quit_btn.set_tooltip_text(_("Quit Assistant"))
-        quit_btn.connect("clicked", self._on_quit_clicked)
-        header.pack_end(quit_btn)
+        hide_btn = Gtk.Button(icon_name="window-close-symbolic")
+        hide_btn.add_css_class("flat")
+        hide_btn.set_tooltip_text(_("Hide Popup (Esc)"))
+        hide_btn.connect("clicked", lambda _b: self.set_visible(False))
 
-        root.append(header)
+        for widget in (self.coffee_pet, title_box, self.spinner, self.settings_button, hide_btn):
+            header.append(widget)
+
+        root.append(handle)
+
+    def _on_pet_coffee(self) -> None:
+        self._toast_overlay.add_toast(Adw.Toast(title=_("Coffee is awake and ready to help!")))
 
     def _build_action_bar(self, root: Gtk.Box) -> None:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -153,7 +204,7 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         search_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text(_("Search messages and memories..."))
+        self.search_entry.set_property("placeholder-text", _("Search messages and memories..."))
         self.search_entry.connect("search-changed", self._on_search_changed)
         search_box.append(self.search_entry)
         self.search_list = self._make_scrolled_list()
@@ -169,29 +220,102 @@ class AssistantWindow(Adw.ApplicationWindow):
     @staticmethod
     def _make_scrolled_list() -> dict[str, Any]:
         scroll = Gtk.ScrolledWindow()
-        scroll.set_min_content_height(160)
-        scroll.set_max_content_height(240)
+        scroll.set_min_content_height(150)
+        scroll.set_max_content_height(220)
         listbox = Gtk.ListBox()
         listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         scroll.set_child(listbox)
         return {"scroll": scroll, "list": listbox}
 
     def _build_chat_area(self, root: Gtk.Box) -> None:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_vexpand(True)
-        scroll.set_hexpand(True)
+        self.chat_scroll = Gtk.ScrolledWindow()
+        self.chat_scroll.set_vexpand(True)
+        self.chat_scroll.set_hexpand(True)
+        self.chat_scroll.add_css_class("mini-ai-chat-scroll")
 
-        self.chat_view = Gtk.TextView()
-        self.chat_view.set_editable(False)
-        self.chat_view.set_cursor_visible(False)
-        self.chat_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-        self.chat_view.add_css_class("mini-ai-chat-view")
-        self.chat_buffer = self.chat_view.get_buffer()
-        self._role_tag = self.chat_buffer.create_tag("role_label", weight=700)
-        self._end_mark = self.chat_buffer.create_mark("end", self.chat_buffer.get_end_iter(), False)
+        self.chat_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.chat_box.add_css_class("mini-ai-chat-container")
+        self.chat_box.set_valign(Gtk.Align.START)
 
-        scroll.set_child(self.chat_view)
-        root.append(scroll)
+        self._onboarding_card = self._build_onboarding_card()
+        self.chat_box.append(self._onboarding_card)
+
+        self.chat_scroll.set_child(self.chat_box)
+        root.append(self.chat_scroll)
+
+    def _build_onboarding_card(self) -> Gtk.Box:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.add_css_class("mini-ai-onboarding-card")
+
+        title = Gtk.Label(label=_("Connect your AI API Key"), xalign=0)
+        title.add_css_class("mini-ai-onboarding-title")
+
+        subtitle = Gtk.Label(
+            label=_(
+                "Use your own API key directly in this popup — no browser tabs needed. "
+                "Keys stay encrypted on your device."
+            ),
+            xalign=0,
+        )
+        subtitle.set_wrap(True)
+        subtitle.add_css_class("mini-ai-row-subtitle")
+
+        provider_labels = [preset.display_name for preset in PROVIDER_CATALOG]
+        self._onboard_provider = Gtk.DropDown.new_from_strings(provider_labels)
+        current = str(self._vm.props.active_provider_name)
+        if current in _PROVIDERS:
+            self._onboard_provider.set_selected(_PROVIDERS.index(current))
+
+        self._onboard_hint = Gtk.Label(xalign=0)
+        self._onboard_hint.add_css_class("mini-ai-row-subtitle")
+        self._onboard_hint.set_wrap(True)
+
+        self._onboard_key = Gtk.PasswordEntry()
+        self._onboard_key.set_show_peek_icon(True)
+        self._onboard_key.set_property("placeholder-text", _("Paste your API key here..."))
+
+        def _sync_hint(_dd: object = None, _pspec: object = None) -> None:
+            idx = self._onboard_provider.get_selected()
+            pname = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
+            preset = get_provider_preset(pname)
+            if preset is not None:
+                self._onboard_hint.set_text(preset.free_tier_hint)
+
+        _sync_hint()
+        self._onboard_provider.connect("notify::selected", _sync_hint)
+
+        save_btn = Gtk.Button(label=_("Save Key & Start Chatting"))
+        save_btn.add_css_class("suggested-action")
+        save_btn.add_css_class("mini-ai-send-btn")
+
+        def _on_save_inline(_btn: Gtk.Button) -> None:
+            idx = self._onboard_provider.get_selected()
+            pname = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
+            key_val = self._onboard_key.get_text().strip()
+            if not key_val:
+                self._toast_overlay.add_toast(Adw.Toast(title=_("Please paste an API key first.")))
+                return
+            self._vm.configure_provider(pname, None, key_val)
+            if not str(self._vm.props.error_text):
+                self._onboard_key.set_text("")
+                self._refresh_empty_state()
+                self._toast_overlay.add_toast(
+                    Adw.Toast(title=f"Connected {pname}! Ask anything below.")
+                )
+                self.prompt_entry.grab_focus()
+
+        save_btn.connect("clicked", _on_save_inline)
+
+        for w in (
+            title,
+            subtitle,
+            self._onboard_provider,
+            self._onboard_hint,
+            self._onboard_key,
+            save_btn,
+        ):
+            card.append(w)
+        return card
 
     def _build_composer(self, root: Gtk.Box) -> None:
         composer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -199,15 +323,19 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         self.prompt_entry = Gtk.Entry()
         self.prompt_entry.set_hexpand(True)
-        self.prompt_entry.set_placeholder_text(_("Ask Mini AI... (Ctrl+Enter to send)"))
+        self.prompt_entry.add_css_class("mini-ai-prompt-entry")
+        self.prompt_entry.set_placeholder_text(_("Ask anything... (Enter to send)"))
         self.prompt_entry.connect("activate", self._on_send_clicked)
 
-        self.cancel_button = Gtk.Button(label=_("Cancel"))
+        self.cancel_button = Gtk.Button(icon_name="media-playback-stop-symbolic")
+        self.cancel_button.set_tooltip_text(_("Stop streaming (Esc)"))
         self.cancel_button.set_sensitive(False)
+        self.cancel_button.set_visible(False)
         self.cancel_button.connect("clicked", self._on_cancel_clicked)
 
         self.send_button = Gtk.Button(label=_("Send"))
         self.send_button.add_css_class("suggested-action")
+        self.send_button.add_css_class("mini-ai-send-btn")
         self.send_button.connect("clicked", self._on_send_clicked)
 
         composer.append(self.prompt_entry)
@@ -233,6 +361,14 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._vm.connect_conversation_loaded(self._on_conversation_loaded)
         self._vm.connect_lists_changed(self._refresh_lists_ui)
         self._vm.connect_memories_changed(self._refresh_memories_ui)
+
+    def _refresh_empty_state(self) -> None:
+        has_messages = bool(self._transcript_entries)
+        provider_name = str(self._vm.props.active_provider_name)
+        has_key = self._vm.has_provider_secret(provider_name)
+        self._onboarding_card.set_visible(not has_messages and not has_key)
+        if not bool(self._vm.props.is_busy):
+            self.coffee_pet.set_state("sleepy" if not has_key else "idle")
 
     # Thin GTK signal handlers
     def _on_new_clicked(self, _btn: Gtk.Button) -> None:
@@ -281,23 +417,15 @@ class AssistantWindow(Adw.ApplicationWindow):
         text = self.prompt_entry.get_text()
         if not text.strip() or bool(self._vm.props.is_busy):
             return
-        if self.chat_buffer.get_char_count() > 0:
-            self._append_chat_line("\n\n")
-        self._append_tagged_line(f"{_('You')}: ")
-        self._append_chat_line(f"{text}\n")
-        self._append_tagged_line(f"{_('Assistant')}: ")
+        self._onboarding_card.set_visible(False)
+        self._append_bubble("user", text)
+        self._active_stream_chunks = []
+        self._active_stream_label = self._append_bubble("assistant", "")
         self.prompt_entry.set_text("")
         self._vm.send_prompt(text)
 
     def _on_cancel_clicked(self, _btn: Gtk.Button) -> None:
         self._vm.cancel_stream()
-
-    def _on_quit_clicked(self, _btn: Gtk.Button) -> None:
-        self.allow_close_exit()
-        self.destroy()
-        app = self.get_application()
-        if app is not None:
-            app.quit()
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
         if self._allow_quit:
@@ -328,8 +456,10 @@ class AssistantWindow(Adw.ApplicationWindow):
         if keyval == Gdk.KEY_Escape:
             if bool(self._vm.props.is_busy):
                 self._vm.cancel_stream()
-            else:
+            elif bool(self._vm.props.dropdown_open):
                 self._vm.close_dropdown()
+            else:
+                self.set_visible(False)
             return True
         return False
 
@@ -337,7 +467,7 @@ class AssistantWindow(Adw.ApplicationWindow):
     def _open_settings_dialog(self) -> None:
         if self._settings_dialog is None:
             dialog = Adw.Window(title=_("Provider & Memory"), transient_for=self, modal=True)
-            dialog.set_default_size(400, 560)
+            dialog.set_default_size(390, 540)
             dialog.connect("close-request", lambda d: d.set_visible(False) or True)
 
             toast_overlay = Adw.ToastOverlay()
@@ -376,7 +506,7 @@ class AssistantWindow(Adw.ApplicationWindow):
 
             key_entry = Gtk.PasswordEntry()
             key_entry.set_show_peek_icon(True)
-            key_entry.set_property("placeholder-text", _("Enter API Key (stored in GNOME Keyring)"))
+            key_entry.set_property("placeholder-text", _("Enter API Key (encrypted storage)"))
 
             syncing_ui = False
             current_models: list[str] = []
@@ -437,6 +567,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 if not str(self._vm.props.error_text):
                     key_entry.set_text("")
                     _update_key_status(provider_name)
+                    self._refresh_empty_state()
                     active_m = str(self._vm.props.active_model_name)
                     toast_overlay.add_toast(Adw.Toast(title=f"Saved {provider_name} ({active_m})"))
 
@@ -460,6 +591,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 self._vm.delete_provider_secret(provider_name)
                 key_entry.set_text("")
                 _update_key_status(provider_name)
+                self._refresh_empty_state()
                 toast_overlay.add_toast(Adw.Toast(title=f"Removed key for {provider_name}"))
 
             btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -474,7 +606,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn_row.append(clear_key_btn)
 
             security_note = Gtk.Label(
-                label=_("Security: API keys stay in GNOME Keyring only (never local files)."),
+                label=_("Security: API keys stay in GNOME Keyring / encrypted local vault."),
                 xalign=0,
             )
             security_note.set_wrap(True)
@@ -483,10 +615,10 @@ class AssistantWindow(Adw.ApplicationWindow):
             provider_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             provider_card.add_css_class("mini-ai-settings-card")
             for widget in (
-                Gtk.Label(label=_("AI Provider (Free Tier Supported)"), xalign=0),
+                Gtk.Label(label=_("AI Provider"), xalign=0),
                 provider_combo,
                 hint_label,
-                Gtk.Label(label=_("Recommended Free / Efficient Model"), xalign=0),
+                Gtk.Label(label=_("Model"), xalign=0),
                 model_combo,
                 model_entry,
                 key_status_label,
@@ -507,18 +639,23 @@ class AssistantWindow(Adw.ApplicationWindow):
             auto_row.append(auto_switch)
 
             mem_scroll = Gtk.ScrolledWindow()
-            mem_scroll.set_min_content_height(130)
+            mem_scroll.set_min_content_height(120)
             mem_scroll.set_vexpand(True)
             mem_list = Gtk.ListBox()
             mem_list.set_selection_mode(Gtk.SelectionMode.NONE)
             mem_scroll.set_child(mem_list)
             self._memory_list = mem_list
 
+            quit_row = Gtk.Button(label=_("Quit Background Service"))
+            quit_row.add_css_class("destructive-action")
+            quit_row.connect("clicked", self._on_quit_clicked)
+
             for widget in (
                 provider_card,
                 auto_row,
                 Gtk.Label(label=_("Stored Long-Term Memories"), xalign=0),
                 mem_scroll,
+                quit_row,
             ):
                 body.append(widget)
 
@@ -529,6 +666,13 @@ class AssistantWindow(Adw.ApplicationWindow):
             self._settings_refresh()
         self._vm.load_memories()
         self._settings_dialog.present()
+
+    def _on_quit_clicked(self, _btn: Gtk.Button) -> None:
+        self.allow_close_exit()
+        self.destroy()
+        app = self.get_application()
+        if app is not None:
+            app.quit()
 
     def _refresh_memories_ui(self) -> None:
         if self._memory_list is None:
@@ -556,28 +700,37 @@ class AssistantWindow(Adw.ApplicationWindow):
 
     def _on_vm_provider_changed(self, _obj: object, _pspec: object) -> None:
         if not bool(self._vm.props.is_busy):
-            self._title_widget.set_subtitle(self._ready_subtitle())
+            self.model_pill_button.set_label(self._ready_subtitle())
+        self._refresh_empty_state()
 
     def _on_vm_busy_changed(self, _obj: object, _pspec: object) -> None:
         busy = bool(self._vm.props.is_busy)
         self.send_button.set_sensitive(not busy)
+        self.send_button.set_visible(not busy)
         self.cancel_button.set_sensitive(busy)
+        self.cancel_button.set_visible(busy)
         if busy:
             self.spinner.start()
-            self._title_widget.set_subtitle(_("Streaming response..."))
-            self.chat_view.update_property(
-                [Gtk.AccessibleProperty.LABEL], [_("Assistant is generating a response")]
-            )
+            self.coffee_pet.set_state("thinking")
+            self.model_pill_button.set_label(_("Coffee is thinking..."))
         else:
             self.spinner.stop()
-            self._title_widget.set_subtitle(self._ready_subtitle())
-            self.chat_view.update_property(
-                [Gtk.AccessibleProperty.LABEL], [_("Assistant response complete")]
-            )
+            self.model_pill_button.set_label(self._ready_subtitle())
+            if self._active_stream_label is not None and self._active_stream_chunks:
+                full = "".join(self._active_stream_chunks)
+                self._active_stream_label.set_markup(_to_safe_pango(full))
+                if self._transcript_entries:
+                    self._transcript_entries[-1] = f"{_('Coffee')}: {full}"
+                self.coffee_pet.set_state("happy")
+            else:
+                self._refresh_empty_state()
+            self._active_stream_label = None
+            self._active_stream_chunks = []
 
     def _on_vm_error_changed(self, _obj: object, _pspec: object) -> None:
         err = str(self._vm.props.error_text)
         if err:
+            self.coffee_pet.set_state("error")
             self._toast_overlay.add_toast(Adw.Toast(title=err))
 
     def _on_vm_dropdown_changed(self, _obj: object, _pspec: object) -> None:
@@ -603,29 +756,109 @@ class AssistantWindow(Adw.ApplicationWindow):
                 btn.remove_css_class("active-tab")
 
     def _on_vm_title_changed(self, _obj: object, _pspec: object) -> None:
-        self._title_widget.set_title(str(self._vm.props.active_conversation_title))
+        self._title_label.set_label(str(self._vm.props.active_conversation_title))
 
     def _on_token_received(self, token: str) -> None:
-        self._append_chat_line(token)
+        if self._active_stream_label is None:
+            self._active_stream_chunks = []
+            self._active_stream_label = self._append_bubble("assistant", "")
+        self._active_stream_chunks.append(token)
+        text = "".join(self._active_stream_chunks)
+        self._active_stream_label.set_text(text)
+        if self._transcript_entries:
+            self._transcript_entries[-1] = f"{_('Assistant')}: {text}"
+        self._scroll_to_bottom()
 
     def _on_conversation_loaded(self, messages: list[Message]) -> None:
-        self.chat_buffer.set_text("")
-        for idx, msg in enumerate(messages):
-            if idx > 0:
-                self._append_chat_line("\n\n")
-            prefix = _("You") if msg.role.value == "user" else _("Assistant")
-            self._append_tagged_line(f"{prefix}: ")
-            self._append_chat_line(msg.content)
+        self._clear_chat_bubbles()
+        visible = messages[-MAX_VISIBLE_MESSAGES:]
+        for msg in visible:
+            self._append_bubble(msg.role.value, msg.content)
+        self._refresh_empty_state()
+        self._scroll_to_bottom()
 
-    def _append_tagged_line(self, text: str) -> None:
-        end_iter = self.chat_buffer.get_end_iter()
-        self.chat_buffer.insert_with_tags(end_iter, text, self._role_tag)
-        self.chat_view.scroll_mark_onscreen(self._end_mark)
+    def _append_bubble(self, role: str, content: str) -> Gtk.Label:
+        is_user = role == "user"
+        prefix = _("You") if is_user else _("Coffee")
+        self._transcript_entries.append(f"{prefix}: {content}")
 
-    def _append_chat_line(self, text: str) -> None:
-        end_iter = self.chat_buffer.get_end_iter()
-        self.chat_buffer.insert(end_iter, text)
-        self.chat_view.scroll_mark_onscreen(self._end_mark)
+        bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        bubble.add_css_class("mini-ai-bubble-user" if is_user else "mini-ai-bubble-assistant")
+        bubble.set_halign(Gtk.Align.END if is_user else Gtk.Align.START)
+
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        role_lbl = Gtk.Label(label=prefix, xalign=0, hexpand=True)
+        role_lbl.add_css_class("mini-ai-bubble-role")
+        top_row.append(role_lbl)
+
+        body_lbl = Gtk.Label(xalign=0)
+        body_lbl.set_wrap(True)
+        body_lbl.set_wrap_mode(2)  # PANGO_WRAP_WORD_CHAR
+        body_lbl.set_selectable(True)
+        body_lbl.set_max_width_chars(44)
+        if content:
+            if is_user:
+                body_lbl.set_text(content)
+            else:
+                body_lbl.set_markup(_to_safe_pango(content))
+
+        if not is_user:
+            copy_btn = Gtk.Button(icon_name="edit-copy-symbolic")
+            copy_btn.add_css_class("flat")
+            copy_btn.add_css_class("mini-ai-copy-btn")
+            copy_btn.set_tooltip_text(_("Copy response"))
+            copy_btn.connect("clicked", lambda _b, lbl=body_lbl: self._copy_text(lbl.get_text()))
+            top_row.append(copy_btn)
+
+        bubble.append(top_row)
+        bubble.append(body_lbl)
+        self.chat_box.append(bubble)
+        self._trim_excess_bubbles()
+        self._scroll_to_bottom()
+        return body_lbl
+
+    def _copy_text(self, text: str) -> None:
+        display = Gdk.Display.get_default()
+        if display is not None and text:
+            display.get_clipboard().set(text)
+            self._toast_overlay.add_toast(Adw.Toast(title=_("Copied to clipboard")))
+
+    def _trim_excess_bubbles(self) -> None:
+        children: list[Gtk.Widget] = []
+        child = self.chat_box.get_first_child()
+        while child is not None:
+            if child is not self._onboarding_card:
+                children.append(child)
+            child = child.get_next_sibling()
+        while len(children) > MAX_VISIBLE_MESSAGES:
+            oldest = children.pop(0)
+            self.chat_box.remove(oldest)
+            if self._transcript_entries:
+                self._transcript_entries.pop(0)
+
+    def _clear_chat_bubbles(self) -> None:
+        self._transcript_entries.clear()
+        self._active_stream_label = None
+        self._active_stream_chunks = []
+        child = self.chat_box.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            if child is not self._onboarding_card:
+                self.chat_box.remove(child)
+            child = nxt
+
+    def _scroll_to_bottom(self) -> None:
+        if self._scroll_idle_id:
+            return
+
+        def _do_scroll() -> bool:
+            self._scroll_idle_id = 0
+            adj = self.chat_scroll.get_vadjustment()
+            if adj is not None:
+                adj.set_value(adj.get_upper() - adj.get_page_size())
+            return False
+
+        self._scroll_idle_id = GLib.idle_add(_do_scroll)
 
     def _refresh_lists_ui(self) -> None:
         self._populate_conv_list(

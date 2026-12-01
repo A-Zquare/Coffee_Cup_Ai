@@ -202,6 +202,17 @@ PROVIDER_CATALOG: tuple[ProviderPreset, ...] = (
             "gemini-2.5-pro",
         ),
     ),
+    ProviderPreset(
+        name="openai",
+        display_name="OpenAI",
+        free_tier_hint="API key from platform.openai.com/api-keys",
+        default_model="gpt-4o-mini",
+        models=(
+            "gpt-4o-mini",
+            "gpt-4o",
+            "o4-mini",
+        ),
+    ),
 )
 
 _PROVIDER_ALIAS_MAP: dict[str, str] = {

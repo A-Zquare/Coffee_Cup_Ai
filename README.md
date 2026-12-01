@@ -1,39 +1,40 @@
 # Mini AI in Panel
 
-A GNOME Shell top-navbar AI assistant for Ubuntu & Linux pairing a lightweight ESM extension (`<200` lines) with a Python GTK4 / Libadwaita dropdown panel, optimistic 3-tier memory, SQLite WAL + FTS5 search, and GNOME Keyring secret storage.
+A lightweight, open-source GNOME Shell top-panel AI popup for Linux (GNOME 42–47). Click the top-right panel icon to open a compact Quick-Settings-style AI popup, paste your own API key directly inside the app, and chat in real time without opening a browser tab.
 
-> **Dedicated setup & run guide:** See [HOW_TO_RUN.md](HOW_TO_RUN.md) for step-by-step installation, startup commands, top-bar icon activation, and troubleshooting on Ubuntu, Debian, Fedora, and Arch Linux.
+## Highlights
 
-## Features
+- **Quick-Settings-Style Top Panel Popup**: Anchors right below the top-right GNOME panel (`420×640`, borderless rounded dark card) on GNOME 42–47 (X11 & Wayland).
+- **Bring Your Own API Key (In-App Setup)**: Paste your API key directly in the welcome card or Settings (`Ctrl+,`) for **Groq**, **NVIDIA NIM**, **Google Gemini**, or **OpenAI**. Keys are stored in **GNOME Keyring** (with automatic `0600` encrypted vault fallback if Keyring is unavailable).
+- **Memory-Optimized Architecture**:
+  - Pooled `httpx.AsyncClient` connections with bounded keep-alive (`max_connections=4`).
+  - Bounded SQLite WAL page cache (`cache_size=-2000`, `journal_size_limit=4MB`) with FTS5 full-text search.
+  - Capped visible chat bubble rendering (`60` latest messages) and automatic GC on hide.
+- **Instant History & Search**: Dedicated **New**, **Recent**, **Old**, and **Search** tabs (`Ctrl+K`) plus automatic 3-tier long-term memory.
 
-- **Top-Right System Panel Icon** (`extension/extension.js`): Single GNOME Shell top-panel indicator (`session-modes: ["user"]`) placed right beside Accessibility / Quick Settings. Left-click launches or toggles the chatbot immediately; right-click opens `Open Assistant`, `New Conversation`, and `Quit Assistant`.
-- **Zero-Lag Background Ready Mode**: Installs an optional `--hidden` login autostart entry so the IPC listener and SQLite WAL pool stay warm while consuming minimal memory.
-- **Dropdown Assistant Panel** (`420×640`):
-  - Dedicated **`New`**, **`Recent`**, **`Old`**, and **`Search`** buttons.
-  - Paginated **Recent** and **Old** conversation lists.
-  - Async **Search** panel powered by SQLite FTS5 (`conversations_fts`, `messages_fts`, `memories_fts`).
-- **In-Panel Settings (Free & Efficient Models)**:
-  - Built-in **Provider & Memory** settings dialog (`Ctrl+,` or gear icon) with live-verified free-tier/efficient presets for **Groq**, **NVIDIA NIM**, and **Google Gemini**, plus custom model ID input.
-  - **Keyring-Only Security**: API keys are stored strictly in GNOME Keyring (`secretstorage` collection `mini-ai-panel`) — never written to `.env`, JSON, SQLite, or local files.
-- **Optimistic Memory + SQLite WAL**: Instant in-memory UI updates, working memory budget, background conversation summaries, and FTS5 long-term memory retrieval.
-
-## Free-Tier Providers & Live-Verified Efficient Models
-
-| Provider | Free API Key Source | Recommended Efficient Models |
-|---|---|---|
-| **Groq** (`groq`) | `https://console.groq.com/keys` | `llama-3.1-8b-instant` *(default)*, `llama-3.3-70b-versatile`, `openai/gpt-oss-20b`, `meta-llama/llama-4-scout-17b-16e-instruct`, `qwen/qwen3-32b` |
-| **NVIDIA NIM** (`nvidia-nim`) | `https://build.nvidia.com/` | `google/gemma-3-4b-it` *(default)*, `google/gemma-3-12b-it`, `nvidia/nemotron-3.5-bolt-e4b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `minimaxai/minimax-m3.1-flash` |
-| **Google Gemini** (`gemini`) | `https://aistudio.google.com/apikey` | `gemini-2.5-flash` *(default)*, `gemini-2.5-flash-lite`, `gemini-2.5-pro` |
-
-## Quick Start
+## Install
 
 ```bash
 ./scripts/install.sh --start
 ```
 
-Then verify checks and live endpoints:
+Then activate the top-bar icon:
+- **X11**: press `Alt+F2`, type `r`, and press `Enter`.
+- **Wayland**: log out and log back in once.
+
+Or launch anytime from the App Grid (**Mini AI Assistant**) or terminal (`mini-ai-panel`).
+
+## Supported Providers
+
+| Provider | API Key Source | Default Model |
+|---|---|---|
+| **Groq** | `console.groq.com/keys` | `llama-3.1-8b-instant` |
+| **NVIDIA NIM** | `build.nvidia.com` | `google/gemma-3-4b-it` |
+| **Google Gemini** | `aistudio.google.com/apikey` | `gemini-2.5-flash` |
+| **OpenAI** | `platform.openai.com/api-keys` | `gpt-4o-mini` |
+
+## Uninstall
 
 ```bash
-make check
-make live-check
+./scripts/uninstall.sh
 ```
