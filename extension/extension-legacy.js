@@ -109,7 +109,7 @@ class MiniAIPanelLegacyExtension {
             const rect = win.get_frame_rect();
             if (rect.width <= 0)
                 return GLib.SOURCE_CONTINUE;
-            if (rect.width > 460)
+            if (rect.width > 520)
                 return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
             const x = monitor.x + monitor.width - rect.width - 8;

@@ -140,7 +140,7 @@ def test_viewmodel_buttons_search_shortcuts_and_malicious_text() -> None:
     app.register(None)
     win = AssistantWindow(app, vm)
     try:
-        assert win.get_default_size() == (420, 640)
+        assert win.get_default_size() == (480, 660)
         assert win.new_button.get_label() == "New"
         assert win.recent_button.get_label() == "Recent"
         assert win.old_button.get_label() == "Chats"
