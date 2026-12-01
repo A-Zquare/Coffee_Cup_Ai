@@ -12,19 +12,19 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 const DESKTOP_ID = 'io.github.coffe-cup-ai.desktop';
 const SOCKET_NAME = 'coffe-cup-ai.sock';
 const LOCK_NAME = 'coffe-cup-ai.lock';
+const ICON_SVG = '/usr/share/icons/hicolor/scalable/apps/io.github.coffe-cup-ai.svg';
 
 const AssistantPanelButton = GObject.registerClass(
     class AssistantPanelButton extends PanelMenu.Button {
         _init(extension) {
-            super._init(0.0, 'Mini AI Assistant', false);
+            super._init(0.0, 'Coffee AI', false);
             this._extension = extension;
 
             const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
-            const icon = new St.Icon({
-                icon_name: 'chat-message-new-symbolic',
-                style_class: 'system-status-icon',
-            });
-            box.add_child(icon);
+            const iconProps = GLib.file_test(ICON_SVG, GLib.FileTest.EXISTS)
+                ? {gicon: Gio.icon_new_for_string(ICON_SVG), icon_size: 18}
+                : {icon_name: 'io.github.coffe-cup-ai', style_class: 'system-status-icon'};
+            box.add_child(new St.Icon(iconProps));
             this.add_child(box);
 
             this.accessible_name = 'Mini AI Assistant — Open New, Recent, Old, Search Panel';
@@ -84,10 +84,10 @@ export default class MiniAIPanelExtension extends Extension {
             'right'
         );
         this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
-            this._anchorIfAssistant(win);
+            this._anchorIfAssistant(win, true);
         });
         this._focusWindowId = global.display.connect('notify::focus-window', () => {
-            this._anchorIfAssistant(global.display.focus_window);
+            this._anchorIfAssistant(global.display.focus_window, false);
         });
         this._panelMenuSignals = [];
         for (const key of ['quickSettings', 'aggregateMenu', 'dateMenu']) {
@@ -102,7 +102,7 @@ export default class MiniAIPanelExtension extends Extension {
         }
     }
 
-    _anchorIfAssistant(win) {
+    _anchorIfAssistant(win, animate = false) {
         if (!win)
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
@@ -119,10 +119,15 @@ export default class MiniAIPanelExtension extends Extension {
             if (rect.width > 560)
                 return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
-            const x = monitor.x + monitor.width - rect.width - 4;
-            const y = monitor.y + panelHeight + 4;
-            win.move_frame(false, x, y);
+            win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
             win.make_above();
+            const actor = win.get_compositor_private();
+            if (animate && actor) {
+                actor.set_pivot_point(0.85, 0.0);
+                actor.scale_y = 0.08;
+                actor.opacity = 0;
+                actor.ease({scale_y: 1.0, opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            }
             return GLib.SOURCE_REMOVE;
         };
         GLib.idle_add(GLib.PRIORITY_DEFAULT, place);
