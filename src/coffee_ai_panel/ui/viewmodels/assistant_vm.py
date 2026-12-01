@@ -9,9 +9,9 @@ from typing import Any
 
 from gi.repository import GObject
 
-from coffee-ai-panel.application.memory import MemoryService
-from coffee-ai-panel.application.services import ChatService, ConversationService, SearchService
-from coffee-ai-panel.domain.models import (
+from coffee_ai_panel.application.memory import MemoryService
+from coffee_ai_panel.application.services import ChatService, ConversationService, SearchService
+from coffee_ai_panel.domain.models import (
     Conversation,
     ConversationBucket,
     LongTermMemory,
@@ -19,7 +19,7 @@ from coffee-ai-panel.domain.models import (
     SearchHit,
     get_provider_preset,
 )
-from coffee-ai-panel.ui.async_bridge import AsyncioGtkBridge
+from coffee_ai_panel.ui.async_bridge import AsyncioGtkBridge
 
 PAGE_SIZE = 30
 RECENT_MAX_ITEMS = 6

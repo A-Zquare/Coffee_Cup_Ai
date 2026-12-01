@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from coffee-ai-panel.domain.models import (  # noqa: E402
+from coffee_ai_panel.domain.models import (  # noqa: E402
     PROVIDER_CATALOG,
     Conversation,
     ConversationBucket,
@@ -22,14 +22,14 @@ from coffee-ai-panel.domain.models import (  # noqa: E402
     SearchHit,
     get_provider_preset,
 )
-from coffee-ai-panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
-from coffee-ai-panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
+from coffee_ai_panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
+from coffee_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 
 _ = gettext.gettext
 _CSS_LOADED = False
 _STYLE_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
-MAX_VISIBLE_MESSAGES = 30
+MAX_VISIBLE_MESSAGES = 50
 
 _CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
 _BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+)\*\*")
@@ -200,6 +200,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.set_resizable(False)
         self.add_css_class("coffe-cup-ai-window")
         self.connect("close-request", self._on_close_request)
+        self.connect("notify::visible", self._on_visible_changed)
 
         self._toast_overlay = Adw.ToastOverlay()
         self.set_content(self._toast_overlay)
@@ -627,6 +628,11 @@ class AssistantWindow(Adw.ApplicationWindow):
     def _on_cancel_clicked(self, _btn: Gtk.Button) -> None:
         self._vm.cancel_stream()
 
+    def _on_visible_changed(self, _win: Gtk.Window, _pspec: object) -> None:
+        if self.get_visible():
+            self._scroll_to_bottom()
+            GLib.idle_add(lambda: self.prompt_entry.grab_focus() and False)
+
     def _on_close_request(self, _window: Gtk.Window) -> bool:
         if self._allow_quit:
             return False
@@ -977,6 +983,8 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._title_label.set_label(str(self._vm.props.active_conversation_title))
 
     def _on_token_received(self, token: str) -> None:
+        if not self._active_stream_chunks and not token.strip():
+            return
         self._stop_typing_indicator()
         if self._active_stream_label is None:
             self._active_stream_chunks = []

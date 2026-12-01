@@ -15,15 +15,15 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio  # noqa: E402
 
-from coffee-ai-panel.application.memory import MemoryService  # noqa: E402
-from coffee-ai-panel.application.optimistic import OptimisticStateCoordinator  # noqa: E402
-from coffee-ai-panel.application.services import (  # noqa: E402
+from coffee_ai_panel.application.memory import MemoryService  # noqa: E402
+from coffee_ai_panel.application.optimistic import OptimisticStateCoordinator  # noqa: E402
+from coffee_ai_panel.application.services import (  # noqa: E402
     ChatService,
     ConversationService,
     SearchService,
 )
-from coffee-ai-panel.domain.exceptions import ProviderError, SecretNotFoundError  # noqa: E402
-from coffee-ai-panel.infrastructure.db import (  # noqa: E402
+from coffee_ai_panel.domain.exceptions import ProviderError, SecretNotFoundError  # noqa: E402
+from coffee_ai_panel.infrastructure.db import (  # noqa: E402
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,
@@ -32,16 +32,16 @@ from coffee-ai-panel.infrastructure.db import (  # noqa: E402
     SQLiteSearchRepository,
     SQLiteSummaryRepository,
 )
-from coffee-ai-panel.infrastructure.ipc import IPCServer  # noqa: E402
-from coffee-ai-panel.infrastructure.providers import create_provider  # noqa: E402
-from coffee-ai-panel.infrastructure.secrets import (  # noqa: E402
+from coffee_ai_panel.infrastructure.ipc import IPCServer  # noqa: E402
+from coffee_ai_panel.infrastructure.providers import create_provider  # noqa: E402
+from coffee_ai_panel.infrastructure.secrets import (  # noqa: E402
     SecretServiceStore,
     install_log_redaction,
 )
-from coffee-ai-panel.ui.async_bridge import AsyncioGtkBridge  # noqa: E402
-from coffee-ai-panel.ui.tray import StatusNotifierTray  # noqa: E402
-from coffee-ai-panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
-from coffee-ai-panel.ui.window import AssistantWindow  # noqa: E402
+from coffee_ai_panel.ui.async_bridge import AsyncioGtkBridge  # noqa: E402
+from coffee_ai_panel.ui.tray import StatusNotifierTray  # noqa: E402
+from coffee_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
+from coffee_ai_panel.ui.window import AssistantWindow  # noqa: E402
 
 APP_ID = "io.github.coffe-cup-ai"
 

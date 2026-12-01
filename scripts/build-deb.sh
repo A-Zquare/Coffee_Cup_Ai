@@ -24,8 +24,8 @@ mkdir -p "$STAGE_DIR/etc/xdg/autostart"
 mkdir -p "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps"
 
 # 1. Python package (exclude __pycache__)
-cp -r "$REPO_DIR/src/mini_ai_panel" "$STAGE_DIR/usr/lib/python3/dist-packages/"
-find "$STAGE_DIR/usr/lib/python3/dist-packages/mini_ai_panel" -type d -name "__pycache__" -exec rm -rf {} +
+cp -r "$REPO_DIR/src/coffee_ai_panel" "$STAGE_DIR/usr/lib/python3/dist-packages/"
+find "$STAGE_DIR/usr/lib/python3/dist-packages/coffee_ai_panel" -type d -name "__pycache__" -exec rm -rf {} +
 
 # 2. Migrations & extension variants
 cp "$REPO_DIR/migrations/"*.sql "$STAGE_DIR/usr/share/coffee-ai-panel/migrations/"
@@ -36,7 +36,7 @@ cp "$REPO_DIR/extension/extension-legacy.js" "$STAGE_DIR/usr/share/coffee-ai-pan
 # 3. Executable launcher
 cat > "$STAGE_DIR/usr/bin/coffe-cup-ai" <<'EOF'
 #!/usr/bin/env bash
-exec /usr/bin/python3 -m mini_ai_panel.main "$@"
+exec /usr/bin/python3 -m coffee_ai_panel.main "$@"
 EOF
 chmod 0755 "$STAGE_DIR/usr/bin/coffe-cup-ai"
 

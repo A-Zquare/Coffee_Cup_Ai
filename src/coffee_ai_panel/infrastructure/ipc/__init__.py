@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from coffee-ai-panel.infrastructure.ipc.socket_server import (
+from coffee_ai_panel.infrastructure.ipc.socket_server import (
     IPCServer,
     default_lock_path,
     default_socket_path,

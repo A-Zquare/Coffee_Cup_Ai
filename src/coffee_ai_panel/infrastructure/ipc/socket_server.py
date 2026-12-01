@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from coffee-ai-panel.domain.exceptions import IPCError
+from coffee_ai_panel.domain.exceptions import IPCError
 
 
 def _runtime_dir() -> Path:

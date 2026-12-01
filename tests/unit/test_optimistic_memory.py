@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from coffee-ai-panel.application.memory import MemoryService
-from coffee-ai-panel.application.optimistic import OptimisticStateCoordinator
-from coffee-ai-panel.application.ports import ProviderCapabilities
-from coffee-ai-panel.application.services import ChatService, ConversationService, SearchService
-from coffee-ai-panel.domain.exceptions import OptimisticRollbackError, PersistenceError
-from coffee-ai-panel.domain.models import MessageRole, PromptMessage, SyncStatus, TokenBudget
-from coffee-ai-panel.infrastructure.db import (
+from coffee_ai_panel.application.memory import MemoryService
+from coffee_ai_panel.application.optimistic import OptimisticStateCoordinator
+from coffee_ai_panel.application.ports import ProviderCapabilities
+from coffee_ai_panel.application.services import ChatService, ConversationService, SearchService
+from coffee_ai_panel.domain.exceptions import OptimisticRollbackError, PersistenceError
+from coffee_ai_panel.domain.models import MessageRole, PromptMessage, SyncStatus, TokenBudget
+from coffee_ai_panel.infrastructure.db import (
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,

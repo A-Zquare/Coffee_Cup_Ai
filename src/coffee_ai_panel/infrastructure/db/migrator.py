@@ -7,8 +7,8 @@ import sqlite3
 import time
 from pathlib import Path
 
-from coffee-ai-panel.domain.exceptions import MigrationError
-from coffee-ai-panel.infrastructure.db.connection import SQLiteConnectionManager
+from coffee_ai_panel.domain.exceptions import MigrationError
+from coffee_ai_panel.infrastructure.db.connection import SQLiteConnectionManager
 
 _MIGRATION_FILENAME_RE = re.compile(r"^(\d{4})_[a-zA-Z0-9_]+\.sql$")
 

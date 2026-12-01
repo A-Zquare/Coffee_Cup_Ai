@@ -7,14 +7,14 @@ import logging
 import time
 from collections.abc import Callable
 
-from coffee-ai-panel.application.memory import MemoryService
-from coffee-ai-panel.application.optimistic import OptimisticStateCoordinator
-from coffee-ai-panel.application.ports import (
+from coffee_ai_panel.application.memory import MemoryService
+from coffee_ai_panel.application.optimistic import OptimisticStateCoordinator
+from coffee_ai_panel.application.ports import (
     AIProviderProtocol,
     ConversationRepoProtocol,
     SearchRepoProtocol,
 )
-from coffee-ai-panel.domain.models import (
+from coffee_ai_panel.domain.models import (
     Conversation,
     Message,
     MessageRole,

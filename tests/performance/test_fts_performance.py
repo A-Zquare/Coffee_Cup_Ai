@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coffee-ai-panel.infrastructure.db import (
+from coffee_ai_panel.infrastructure.db import (
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,

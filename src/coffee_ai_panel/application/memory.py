@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import re
 
-from coffee-ai-panel.application.optimistic import estimate_tokens
-from coffee-ai-panel.application.ports import (
+from coffee_ai_panel.application.optimistic import estimate_tokens
+from coffee_ai_panel.application.ports import (
     AIProviderProtocol,
     MemoryRepoProtocol,
     MessageRepoProtocol,
     SummaryRepoProtocol,
 )
-from coffee-ai-panel.domain.models import (
+from coffee_ai_panel.domain.models import (
     ConversationSummary,
     LongTermMemory,
     MemoryContext,

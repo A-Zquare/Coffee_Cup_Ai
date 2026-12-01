@@ -17,25 +17,25 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gdk, GLib  # noqa: E402
 
-import coffee-ai-panel.main as main_mod  # noqa: E402
-from coffee-ai-panel.application.memory import MemoryService  # noqa: E402
-from coffee-ai-panel.application.optimistic import (  # noqa: E402
+import coffee_ai_panel.main as main_mod  # noqa: E402
+from coffee_ai_panel.application.memory import MemoryService  # noqa: E402
+from coffee_ai_panel.application.optimistic import (  # noqa: E402
     OptimisticStateCoordinator,
     estimate_tokens,
 )
-from coffee-ai-panel.domain.exceptions import (  # noqa: E402
+from coffee_ai_panel.domain.exceptions import (  # noqa: E402
     IPCError,
     MigrationError,
     OptimisticRollbackError,
     PersistenceError,
 )
-from coffee-ai-panel.domain.models import (  # noqa: E402
+from coffee_ai_panel.domain.models import (  # noqa: E402
     Conversation,
     LongTermMemory,
     MessageRole,
     TokenBudget,
 )
-from coffee-ai-panel.infrastructure.db import (  # noqa: E402
+from coffee_ai_panel.infrastructure.db import (  # noqa: E402
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,
@@ -44,8 +44,8 @@ from coffee-ai-panel.infrastructure.db import (  # noqa: E402
     SQLiteSearchRepository,
     SQLiteSummaryRepository,
 )
-from coffee-ai-panel.infrastructure.ipc import IPCServer, send_ipc_command  # noqa: E402
-from coffee-ai-panel.ui.app import AssistantApplication  # noqa: E402
+from coffee_ai_panel.infrastructure.ipc import IPCServer, send_ipc_command  # noqa: E402
+from coffee_ai_panel.ui.app import AssistantApplication  # noqa: E402
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 
@@ -71,9 +71,9 @@ def test_main_sanitize_env_and_hidden_flag(monkeypatch: pytest.MonkeyPatch) -> N
             captured["argv"] = argv
             return 0
 
-    fake_ui_app = ModuleType("mini_ai_panel.ui.app")
+    fake_ui_app = ModuleType("coffee_ai_panel.ui.app")
     fake_ui_app.AssistantApplication = _FakeApp  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "mini_ai_panel.ui.app", fake_ui_app)
+    monkeypatch.setitem(sys.modules, "coffee_ai_panel.ui.app", fake_ui_app)
 
     rc = main_mod.main(["coffe-cup-ai", "--hidden"])
     assert rc == 0

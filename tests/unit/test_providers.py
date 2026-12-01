@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from coffee-ai-panel.domain.exceptions import (
+from coffee_ai_panel.domain.exceptions import (
     AuthenticationError,
     ProviderError,
     ProviderResponseError,
@@ -15,8 +15,8 @@ from coffee-ai-panel.domain.exceptions import (
     RateLimitError,
     SecretNotFoundError,
 )
-from coffee-ai-panel.domain.models import MessageRole, PromptMessage, get_provider_preset
-from coffee-ai-panel.infrastructure.providers import create_provider
+from coffee_ai_panel.domain.models import MessageRole, PromptMessage, get_provider_preset
+from coffee_ai_panel.infrastructure.providers import create_provider
 
 
 class _FakeSecretStore:
@@ -224,7 +224,7 @@ async def test_provider_retries_network_errors_and_validation() -> None:
         with pytest.raises(ProviderError):
             create_provider("unsupported", store)
 
-        from coffee-ai-panel.infrastructure.providers.adapters import OpenAICompatibleProvider
+        from coffee_ai_panel.infrastructure.providers.adapters import OpenAICompatibleProvider
 
         with pytest.raises(ProviderError):
             OpenAICompatibleProvider(

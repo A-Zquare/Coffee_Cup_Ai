@@ -8,9 +8,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
-from coffee-ai-panel.application.ports import ConversationRepoProtocol, MessageRepoProtocol
-from coffee-ai-panel.domain.exceptions import OptimisticRollbackError, PersistenceError
-from coffee-ai-panel.domain.models import Conversation, Message, MessageRole, SyncStatus
+from coffee_ai_panel.application.ports import ConversationRepoProtocol, MessageRepoProtocol
+from coffee_ai_panel.domain.exceptions import OptimisticRollbackError, PersistenceError
+from coffee_ai_panel.domain.models import Conversation, Message, MessageRole, SyncStatus
 
 _T = TypeVar("_T")
 

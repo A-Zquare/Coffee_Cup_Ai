@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from coffee-ai-panel.domain.exceptions import MigrationError
-from coffee-ai-panel.domain.models import MessageRole
-from coffee-ai-panel.infrastructure.db import (
+from coffee_ai_panel.domain.exceptions import MigrationError
+from coffee_ai_panel.domain.models import MessageRole
+from coffee_ai_panel.infrastructure.db import (
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,

@@ -9,12 +9,12 @@ from typing import Any
 
 import httpx
 
-from coffee-ai-panel.application.ports import (
+from coffee_ai_panel.application.ports import (
     AIProviderProtocol,
     ProviderCapabilities,
     SecretStoreProtocol,
 )
-from coffee-ai-panel.domain.exceptions import (
+from coffee_ai_panel.domain.exceptions import (
     AuthenticationError,
     ProviderError,
     ProviderResponseError,
@@ -22,7 +22,7 @@ from coffee-ai-panel.domain.exceptions import (
     RateLimitError,
     SecretNotFoundError,
 )
-from coffee-ai-panel.domain.models import PromptMessage, get_provider_preset
+from coffee_ai_panel.domain.models import PromptMessage, get_provider_preset
 
 DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
 DEFAULT_LIMITS = httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=30.0)

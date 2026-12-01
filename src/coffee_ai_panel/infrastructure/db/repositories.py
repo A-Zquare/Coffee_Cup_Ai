@@ -6,7 +6,7 @@ import re
 import sqlite3
 import time
 
-from coffee-ai-panel.domain.models import (
+from coffee_ai_panel.domain.models import (
     Conversation,
     ConversationSummary,
     LongTermMemory,
@@ -15,7 +15,7 @@ from coffee-ai-panel.domain.models import (
     SearchHit,
     SyncStatus,
 )
-from coffee-ai-panel.infrastructure.db.connection import SQLiteConnectionManager
+from coffee_ai_panel.infrastructure.db.connection import SQLiteConnectionManager
 
 _FTS_TOKEN_RE = re.compile(r"[^\w]+", re.UNICODE)
 
