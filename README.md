@@ -17,13 +17,14 @@ A GNOME Shell top-navbar AI assistant for Ubuntu & Linux pairing a lightweight E
   - **Keyring-Only Security**: API keys are stored strictly in GNOME Keyring (`secretstorage` collection `mini-ai-panel`) — never written to `.env`, JSON, SQLite, or local files.
 - **Optimistic Memory + SQLite WAL**: Instant in-memory UI updates, working memory budget, background conversation summaries, and FTS5 long-term memory retrieval.
 
-## Free-Tier Providers & Live-Verified Efficient Models
+## Free-Tier & Keyless Local Providers
 
-| Provider | Free API Key Source | Recommended Efficient Models |
+| Provider | API Key Requirement | Recommended Efficient Models |
 |---|---|---|
-| **Groq** (`groq`) | `https://console.groq.com/keys` | `llama-3.1-8b-instant` *(default)*, `llama-3.3-70b-versatile`, `openai/gpt-oss-20b`, `meta-llama/llama-4-scout-17b-16e-instruct`, `qwen/qwen3-32b` |
-| **NVIDIA NIM** (`nvidia-nim`) | `https://build.nvidia.com/` | `google/gemma-3-4b-it` *(default)*, `google/gemma-3-12b-it`, `nvidia/nemotron-3.5-bolt-e4b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `minimaxai/minimax-m3.1-flash` |
-| **Google Gemini** (`gemini`) | `https://aistudio.google.com/apikey` | `gemini-2.5-flash` *(default)*, `gemini-2.5-flash-lite`, `gemini-2.5-pro` |
+| **Ollama (Local)** (`ollama`) | **None (runs offline locally)** | `qwen2.5:1.5b` *(default)*, `llama3.2:1b`, `llama3.2:3b`, `gemma3:4b`, `phi4-mini` |
+| **Groq** (`groq`) | Free key at `https://console.groq.com/keys` | `llama-3.1-8b-instant` *(default)*, `llama-3.3-70b-versatile`, `openai/gpt-oss-20b`, `meta-llama/llama-4-scout-17b-16e-instruct`, `qwen/qwen3-32b` |
+| **NVIDIA NIM** (`nvidia-nim`) | Free key at `https://build.nvidia.com/` | `google/gemma-3-4b-it` *(default)*, `google/gemma-3-12b-it`, `nvidia/nemotron-3.5-bolt-e4b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `minimaxai/minimax-m3.1-flash` |
+| **Google Gemini** (`gemini`) | Free key at `https://aistudio.google.com/apikey` | `gemini-2.5-flash` *(default)*, `gemini-2.5-flash-lite`, `gemini-2.5-pro` |
 
 ## Quick Start
 

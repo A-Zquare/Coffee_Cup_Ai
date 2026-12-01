@@ -236,6 +236,35 @@ async def test_provider_retries_network_errors_and_validation() -> None:
             OpenAICompatibleProvider(
                 "empty", "m", "https://api.groq.com/openai/v1", store
             ).validate_config()
+
+        ollama_preset = get_provider_preset("ollama")
+        assert ollama_preset is not None and ollama_preset.requires_api_key is False
+
+        def ollama_handler(request: httpx.Request) -> httpx.Response:
+            assert "Authorization" not in request.headers
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"Local OK"}}]}\n\ndata: [DONE]\n\n',
+            )
+
+        o_client = httpx.AsyncClient(transport=httpx.MockTransport(ollama_handler))
+        try:
+            ollama = create_provider("ollama", _FakeSecretStore(), client=o_client)
+            assert ollama.name == "ollama"
+            assert ollama.model == "qwen2.5:1.5b"
+            ollama.validate_config()
+            assert "".join([c async for c in ollama.stream_chat(_sample_messages())]) == "Local OK"
+        finally:
+            await o_client.aclose()
+
+        with pytest.raises(ProviderError):
+            OpenAICompatibleProvider(
+                "ollama",
+                "qwen2.5:1.5b",
+                "http://example.com/v1",
+                _FakeSecretStore(),
+                requires_api_key=False,
+            ).validate_config()
     finally:
         await r_client.aclose()
         await n_client.aclose()

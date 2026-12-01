@@ -437,6 +437,20 @@ class AssistantWindow(Adw.ApplicationWindow):
             current_models: list[str] = []
 
             def _update_key_status(provider_name: str) -> None:
+                preset = get_provider_preset(provider_name)
+                needs_key = preset.requires_api_key if preset is not None else True
+                key_entry.set_sensitive(needs_key)
+                clear_key_btn.set_sensitive(needs_key)
+                if not needs_key:
+                    key_entry.set_text("")
+                    key_entry.set_property(
+                        "placeholder-text", _("No API key required for local Ollama")
+                    )
+                    key_status_label.set_text(_("API key status: Not required (runs locally)"))
+                    return
+                key_entry.set_property(
+                    "placeholder-text", _("Enter API Key (stored in GNOME Keyring)")
+                )
                 if self._vm.has_provider_secret(provider_name):
                     key_status_label.set_text(_("API key status: Configured"))
                 else:
@@ -506,9 +520,6 @@ class AssistantWindow(Adw.ApplicationWindow):
                     syncing_ui = False
                 _sync_provider_widgets(use_vm_model=True)
 
-            provider_combo.connect("notify::selected", _on_provider_selected)
-            model_combo.connect("notify::selected", _on_model_selected)
-
             def _on_clear_key_clicked(_btn: Gtk.Button) -> None:
                 idx = provider_combo.get_selected()
                 provider_name = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
@@ -527,6 +538,9 @@ class AssistantWindow(Adw.ApplicationWindow):
             clear_key_btn.connect("clicked", _on_clear_key_clicked)
             btn_row.append(save_btn)
             btn_row.append(clear_key_btn)
+
+            provider_combo.connect("notify::selected", _on_provider_selected)
+            model_combo.connect("notify::selected", _on_model_selected)
 
             security_note = Gtk.Label(
                 label=_("Security: API keys stay in GNOME Keyring only (never local files)."),

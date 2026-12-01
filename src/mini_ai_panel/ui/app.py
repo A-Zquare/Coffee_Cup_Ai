@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import socket
 from pathlib import Path
 
 import gi
@@ -117,7 +118,14 @@ class AssistantApplication(Adw.Application):
         conv_repo.prune(max_conversations=500)
 
         saved_provider, saved_model, saved_searches = self._load_settings_payload()
-        provider_name = os.environ.get("MINI_AI_PANEL_PROVIDER") or saved_provider or "groq"
+        default_provider = (
+            "ollama"
+            if (not self._has_secret("groq") and self._is_local_ollama_running())
+            else "groq"
+        )
+        provider_name = (
+            os.environ.get("MINI_AI_PANEL_PROVIDER") or saved_provider or default_provider
+        )
         model_name = os.environ.get("MINI_AI_PANEL_MODEL") or saved_model
         try:
             provider = create_provider(provider_name, self._secret_store, model=model_name)
@@ -195,6 +203,14 @@ class AssistantApplication(Adw.Application):
 
     def _save_recent_searches(self, searches: list[str]) -> None:
         self._write_settings_dict({"recent_searches": list(searches[:10])})
+
+    @staticmethod
+    def _is_local_ollama_running() -> bool:
+        try:
+            with socket.create_connection(("127.0.0.1", 11434), timeout=0.15):
+                return True
+        except OSError:
+            return False
 
     def _has_secret(self, provider_name: str) -> bool:
         if self._secret_store is None:

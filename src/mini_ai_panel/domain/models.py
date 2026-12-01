@@ -162,9 +162,24 @@ class ProviderPreset:
     free_tier_hint: str
     default_model: str
     models: tuple[str, ...]
+    requires_api_key: bool = True
 
 
 PROVIDER_CATALOG: tuple[ProviderPreset, ...] = (
+    ProviderPreset(
+        name="ollama",
+        display_name="Ollama (Local — No API Key)",
+        free_tier_hint="Runs locally at http://127.0.0.1:11434 (no API key needed)",
+        default_model="qwen2.5:1.5b",
+        models=(
+            "qwen2.5:1.5b",
+            "llama3.2:1b",
+            "llama3.2:3b",
+            "gemma3:4b",
+            "phi4-mini",
+        ),
+        requires_api_key=False,
+    ),
     ProviderPreset(
         name="groq",
         display_name="Groq (Free Tier)",

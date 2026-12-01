@@ -62,6 +62,15 @@ def check_live_endpoints() -> int:
             print(f"[FAIL] Gemini API unexpected status: {gemini_resp.status_code}")
             failures += 1
 
+        # 4. Optional local Ollama check (keyless local provider)
+        try:
+            ollama_resp = client.get("http://127.0.0.1:11434/api/tags", timeout=1.5)
+            if ollama_resp.status_code == 200:
+                models = [str(m.get("name", "")) for m in ollama_resp.json().get("models", [])]
+                print(f"[OK]   Local Ollama running (no API key required); models: {models}")
+        except httpx.HTTPError:
+            print("[INFO] Local Ollama not running on 127.0.0.1:11434 (optional)")
+
     return 1 if failures else 0
 
 

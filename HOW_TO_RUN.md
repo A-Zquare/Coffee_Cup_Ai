@@ -72,9 +72,10 @@ make run-hidden
 
 ---
 
-## 4. Configure Free API Keys (GNOME Keyring Only)
+## 4. Choose Local Keyless AI (Ollama) or Free Cloud API Keys
 
-API keys are stored **strictly in GNOME Keyring (`secretstorage`, collection `mini-ai-panel`)** and are **never** written to `.env`, JSON files, SQLite, or local disk.
+- **No API Key Needed (Local AI)**: Select **Ollama (Local — No API Key)** in Settings (`Ctrl+,`) if you have `ollama` installed (e.g. `qwen2.5:1.5b`, `llama3.2:1b`, `gemma3:4b`). When Ollama is running on `127.0.0.1:11434` and no cloud keys are stored, Mini AI automatically defaults to local Ollama.
+- **Cloud Providers (GNOME Keyring Only)**: Groq, NVIDIA NIM, and Google Gemini are cloud-hosted APIs and require a free personal API key. Keys are stored **strictly in GNOME Keyring (`secretstorage`, collection `mini-ai-panel`)** and are **never** written to `.env`, JSON files, SQLite, or local disk.
 
 1. Click the **Settings** (gear) icon (or press `Ctrl+,`).
 2. Pick a provider and efficient model:

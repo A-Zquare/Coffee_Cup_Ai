@@ -50,6 +50,7 @@ class BaseHttpProvider:
         secret_store: SecretStoreProtocol,
         client: httpx.AsyncClient | None = None,
         max_retries: int = 1,
+        requires_api_key: bool = True,
     ) -> None:
         self._name = name
         self._model = model
@@ -57,6 +58,7 @@ class BaseHttpProvider:
         self._secret_store = secret_store
         self._external_client = client
         self._max_retries = max_retries
+        self._requires_api_key = requires_api_key
 
     @property
     def name(self) -> str:
@@ -68,12 +70,20 @@ class BaseHttpProvider:
         """Configured model identifier."""
         return self._model
 
+    @staticmethod
+    def _is_loopback_http(url: str) -> bool:
+        return url.startswith("http://127.0.0.1") or url.startswith("http://localhost")
+
     def validate_config(self) -> None:
         """Validate provider configuration and credential availability."""
         if not self._model.strip():
             raise ProviderError(f"Model must be configured for provider '{self._name}'.")
-        if not self._base_url.startswith("https://"):
+        if not self._base_url.startswith("https://") and not (
+            not self._requires_api_key and self._is_loopback_http(self._base_url)
+        ):
             raise ProviderError(f"Provider '{self._name}' base URL must use HTTPS.")
+        if not self._requires_api_key:
+            return
         try:
             key = self._secret_store.get_secret(self._name)
         except SecretNotFoundError as exc:
@@ -90,11 +100,13 @@ class BaseHttpProvider:
 
     def _get_api_key(self) -> str:
         self.validate_config()
+        if not self._requires_api_key:
+            return ""
         return self._secret_store.get_secret(self._name)
 
 
 class OpenAICompatibleProvider(BaseHttpProvider):
-    """Adapter for OpenAI-compatible SSE endpoints (NVIDIA NIM, Groq)."""
+    """Adapter for OpenAI-compatible SSE endpoints (NVIDIA NIM, Groq, Ollama)."""
 
     def __init__(
         self,
@@ -105,9 +117,16 @@ class OpenAICompatibleProvider(BaseHttpProvider):
         capabilities: ProviderCapabilities | None = None,
         client: httpx.AsyncClient | None = None,
         max_retries: int = 1,
+        requires_api_key: bool = True,
     ) -> None:
         super().__init__(
-            name, model, base_url, secret_store, client=client, max_retries=max_retries
+            name,
+            model,
+            base_url,
+            secret_store,
+            client=client,
+            max_retries=max_retries,
+            requires_api_key=requires_api_key,
         )
         self._caps = capabilities or ProviderCapabilities(
             streaming=True,
@@ -125,10 +144,11 @@ class OpenAICompatibleProvider(BaseHttpProvider):
         api_key = self._get_api_key()
         url = f"{self._base_url}/chat/completions"
         headers = {
-            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
         }
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         payload = {
             "model": self._model,
             "messages": [{"role": m.role.value, "content": m.content} for m in messages],
@@ -171,10 +191,9 @@ class OpenAICompatibleProvider(BaseHttpProvider):
         """Execute a non-streaming chat completion call."""
         api_key = self._get_api_key()
         url = f"{self._base_url}/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         payload = {
             "model": self._model,
             "messages": [{"role": m.role.value, "content": m.content} for m in messages],
@@ -385,6 +404,32 @@ class GeminiProvider(BaseHttpProvider):
             raise ProviderResponseError(f"Malformed response from '{self._name}'.") from exc
 
 
+class OllamaProvider(OpenAICompatibleProvider):
+    """Local Ollama OpenAI-compatible provider adapter (no API key required)."""
+
+    def __init__(
+        self,
+        secret_store: SecretStoreProtocol,
+        model: str = "qwen2.5:1.5b",
+        base_url: str = "http://127.0.0.1:11434/v1",
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        super().__init__(
+            name="ollama",
+            model=model,
+            base_url=base_url,
+            secret_store=secret_store,
+            capabilities=ProviderCapabilities(
+                streaming=True,
+                function_calling=True,
+                structured_output=True,
+                context_length=32768,
+            ),
+            client=client,
+            requires_api_key=False,
+        )
+
+
 def create_provider(
     provider_name: str,
     secret_store: SecretStoreProtocol,
@@ -396,7 +441,10 @@ def create_provider(
     if preset is None:
         raise ProviderError(f"Unsupported AI provider: {provider_name}")
     resolved_model = (model or "").strip() or preset.default_model
-    provider_map: dict[str, type[NvidiaNimProvider | GroqProvider | GeminiProvider]] = {
+    provider_map: dict[
+        str, type[OllamaProvider | NvidiaNimProvider | GroqProvider | GeminiProvider]
+    ] = {
+        "ollama": OllamaProvider,
         "nvidia-nim": NvidiaNimProvider,
         "groq": GroqProvider,
         "gemini": GeminiProvider,
