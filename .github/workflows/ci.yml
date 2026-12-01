@@ -31,7 +31,7 @@ jobs:
       - name: ESLint extension check
         run: eslint extension/
       - name: Pytest with 80% coverage gate
-        run: xvfb-run -a .venv/bin/pytest --cov=mini_ai_panel --cov-fail-under=80
+        run: xvfb-run -a .venv/bin/pytest --cov=coffee_ai_panel --cov-fail-under=80
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
         env:

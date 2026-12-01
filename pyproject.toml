@@ -25,19 +25,19 @@ dev = [
 ]
 
 [project.scripts]
-coffe-cup-ai = "mini_ai_panel.main:main"
+coffe-cup-ai = "coffee_ai_panel.main:main"
 
 [tool.hatch.version]
-path = "src/mini_ai_panel/__init__.py"
+path = "src/coffee_ai_panel/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mini_ai_panel"]
+packages = ["src/coffee_ai_panel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--cov=mini_ai_panel --cov-report=term-missing"
+addopts = "--cov=coffee_ai_panel --cov-report=term-missing"
 markers = [
     "unit: mark test as unit test",
     "integration: mark test as integration test",
@@ -46,7 +46,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/mini_ai_panel"]
+source = ["src/coffee_ai_panel"]
 omit = ["tests/*"]
 
 [tool.coverage.report]
@@ -71,12 +71,12 @@ strict = true
 warn_unused_configs = true
 disallow_untyped_defs = true
 mypy_path = "src"
-packages = ["mini_ai_panel"]
+packages = ["coffee_ai_panel"]
 
 [[tool.mypy.overrides]]
 module = ["gi", "gi.*", "secretstorage", "secretstorage.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["mini_ai_panel.ui.*"]
+module = ["coffee_ai_panel.ui.*"]
 disallow_subclassing_any = false
