@@ -22,6 +22,7 @@ from mini_ai_panel.domain.models import (
 from mini_ai_panel.ui.async_bridge import AsyncioGtkBridge
 
 PAGE_SIZE = 30
+RECENT_MAX_ITEMS = 6
 
 
 class AssistantViewModel(GObject.Object):
@@ -110,8 +111,8 @@ class AssistantViewModel(GObject.Object):
             cb([])
 
     def open_recent_panel(self) -> None:
-        """Handle clicking the Recent button."""
-        self._recent_limit = PAGE_SIZE
+        """Handle clicking the Recent button (shows the latest 6 chats)."""
+        self._recent_limit = RECENT_MAX_ITEMS
         self.props.active_tab = ConversationBucket.RECENT.value
         self.props.dropdown_open = True
         self._refresh_recent()
@@ -166,6 +167,10 @@ class AssistantViewModel(GObject.Object):
             self.active_messages = []
             for cb in self._on_conversation_loaded:
                 cb([])
+
+        self.search_hits = [
+            h for h in self.search_hits if h.conversation_id != conversation_id
+        ]
 
         async def _del() -> None:
             await self._conv_svc.delete_conversation(conversation_id)
@@ -299,10 +304,8 @@ class AssistantViewModel(GObject.Object):
         self._refresh_old()
 
     def _refresh_recent(self) -> None:
-        limit = self._recent_limit + 1
-
         def _fetch() -> None:
-            items = self._conv_svc.list_recent(limit=limit, offset=0)
+            items = self._conv_svc.list_recent(limit=RECENT_MAX_ITEMS, offset=0)
             self._bridge.run_on_main(self._apply_recent, items)
 
         self._bridge.submit(self._run_sync(_fetch))
@@ -311,8 +314,18 @@ class AssistantViewModel(GObject.Object):
         limit = self._old_limit + 1
 
         def _fetch() -> None:
-            items = self._conv_svc.list_old(limit=limit, offset=0)
-            self._bridge.run_on_main(self._apply_old, items)
+            overflow_recent = self._conv_svc.list_recent(
+                limit=RECENT_MAX_ITEMS + limit, offset=0
+            )[RECENT_MAX_ITEMS:]
+            archived_or_old = self._conv_svc.list_old(limit=limit, offset=0)
+            seen: set[int] = set()
+            merged: list[Conversation] = []
+            for conv in (*overflow_recent, *archived_or_old):
+                if conv.id not in seen:
+                    seen.add(conv.id)
+                    merged.append(conv)
+            merged.sort(key=lambda c: (-c.updated_at_ms, -c.id))
+            self._bridge.run_on_main(self._apply_old, merged)
 
         self._bridge.submit(self._run_sync(_fetch))
 
@@ -321,8 +334,8 @@ class AssistantViewModel(GObject.Object):
         await asyncio.to_thread(fn)
 
     def _apply_recent(self, items: list[Conversation]) -> None:
-        self.has_more_recent = len(items) > self._recent_limit
-        self.recent_conversations = items[: self._recent_limit]
+        self.has_more_recent = False
+        self.recent_conversations = items[:RECENT_MAX_ITEMS]
         self._emit_lists_changed()
 
     def _apply_old(self, items: list[Conversation]) -> None:

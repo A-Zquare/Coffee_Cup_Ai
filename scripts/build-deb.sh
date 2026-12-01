@@ -91,9 +91,22 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
 
-if [ -n "\${SUDO_USER:-}" ] && command -v gnome-extensions >/dev/null 2>&1; then
-    su - "\$SUDO_USER" -c "gsettings set org.gnome.shell disable-user-extensions false" >/dev/null 2>&1 || true
-    su - "\$SUDO_USER" -c "gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
+if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
+    su - "\$SUDO_USER" -c "
+        gsettings set org.gnome.shell disable-user-extensions false
+        EXTS=\$(gsettings get org.gnome.shell enabled-extensions)
+        if ! echo \"\$EXTS\" | grep -q '${EXT_UUID}'; then
+            if [ \"\$EXTS\" = '@as []' ] || [ \"\$EXTS\" = '[]' ]; then
+                NEW_EXTS=\"['${EXT_UUID}']\"
+            else
+                NEW_EXTS=\$(echo \"\$EXTS\" | sed \"s/]$/, '${EXT_UUID}']/\")
+            fi
+            gsettings set org.gnome.shell enabled-extensions \"\$NEW_EXTS\"
+        fi
+    " >/dev/null 2>&1 || true
+    if command -v gnome-extensions >/dev/null 2>&1; then
+        su - "\$SUDO_USER" -c "gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
+    fi
 fi
 
 if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then

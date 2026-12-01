@@ -227,10 +227,8 @@ class AssistantWindow(Adw.ApplicationWindow):
         return "\n\n".join(self._transcript_entries)
 
     def _build_header(self, root: Gtk.Box) -> None:
-        handle = Gtk.WindowHandle()
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         header.add_css_class("mini-ai-header")
-        handle.set_child(header)
 
         self.coffee_pet = CoffeePetWidget(on_pet=self._on_pet_coffee)
 
@@ -278,7 +276,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         ):
             header.append(widget)
 
-        root.append(handle)
+        root.append(header)
 
     def _on_popout_clicked(self, _btn: Gtk.Button) -> None:
         self._is_popout = not self._is_popout
@@ -325,15 +323,29 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.search_button.set_tooltip_text(_("Search history and memory (Ctrl+K)"))
         self.search_button.connect("clicked", self._on_search_clicked)
 
+        self.delete_chat_button = Gtk.Button(icon_name="user-trash-symbolic")
+        self.delete_chat_button.add_css_class("flat")
+        self.delete_chat_button.set_tooltip_text(_("Delete current chat"))
+        self.delete_chat_button.connect("clicked", self._on_delete_active_clicked)
+
         for widget in (
             self.new_button,
             self.recent_button,
             self.old_button,
             spacer,
             self.search_button,
+            self.delete_chat_button,
         ):
             bar.append(widget)
         root.append(bar)
+
+    def _on_delete_active_clicked(self, _btn: Gtk.Button) -> None:
+        cid = int(self._vm.props.active_conversation_id)
+        if cid > 0:
+            self._vm.delete_conversation(cid)
+            self._toast_overlay.add_toast(Adw.Toast(title=_("Deleted conversation")))
+        else:
+            self._vm.start_new_conversation()
 
     def _build_dropdown_panel(self, root: Gtk.Box) -> None:
         self.dropdown_revealer = Gtk.Revealer()
