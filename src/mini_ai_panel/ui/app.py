@@ -116,7 +116,7 @@ class AssistantApplication(Adw.Application):
         self._secret_store = SecretServiceStore(fallback_path=None, allow_env_fallback=False)
         conv_repo.prune(max_conversations=500)
 
-        saved_provider, saved_model = self._load_provider_settings()
+        saved_provider, saved_model, saved_searches = self._load_settings_payload()
         provider_name = os.environ.get("MINI_AI_PANEL_PROVIDER") or saved_provider or "groq"
         model_name = os.environ.get("MINI_AI_PANEL_MODEL") or saved_model
         try:
@@ -140,34 +140,61 @@ class AssistantApplication(Adw.Application):
             on_configure_provider=self._configure_provider,
             on_check_secret=self._has_secret,
             on_delete_secret=self._delete_secret,
+            initial_recent_searches=saved_searches,
+            on_save_recent_searches=self._save_recent_searches,
         )
         vm.props.active_provider_name = provider.name
         vm.props.active_model_name = provider.model
         return vm
 
-    def _load_provider_settings(self) -> tuple[str | None, str | None]:
+    def _load_settings_payload(self) -> tuple[str | None, str | None, list[str]]:
         if not self._settings_path.is_file():
-            return None, None
+            return None, None, []
         try:
             data = json.loads(self._settings_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return None, None
+            return None, None, []
         if not isinstance(data, dict):
-            return None, None
+            return None, None, []
         prov = data.get("provider")
         model = data.get("model")
+        raw_searches = data.get("recent_searches")
+        searches = (
+            [str(s).strip() for s in raw_searches if isinstance(s, str) and s.strip()][:10]
+            if isinstance(raw_searches, list)
+            else []
+        )
         return (
             str(prov).strip() if isinstance(prov, str) and prov.strip() else None,
             str(model).strip() if isinstance(model, str) and model.strip() else None,
+            searches,
         )
 
-    def _save_provider_settings(self, provider_name: str, model: str) -> None:
+    def _load_provider_settings(self) -> tuple[str | None, str | None]:
+        prov, model, _ = self._load_settings_payload()
+        return prov, model
+
+    def _write_settings_dict(self, updates: dict[str, object]) -> None:
         try:
+            existing: dict[str, object] = {}
+            if self._settings_path.is_file():
+                try:
+                    parsed = json.loads(self._settings_path.read_text(encoding="utf-8"))
+                    if isinstance(parsed, dict):
+                        existing = parsed
+                except (OSError, ValueError):
+                    existing = {}
+            existing.update(updates)
             self._settings_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"provider": provider_name, "model": model}
-            self._settings_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            self._settings_path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
         except OSError as exc:
-            logging.getLogger(__name__).warning("Failed to save provider settings: %s", exc)
+            logging.getLogger(__name__).warning("Failed to save settings: %s", exc)
+
+    def _save_provider_settings(self, provider_name: str, model: str) -> None:
+        self._write_settings_dict({"provider": provider_name, "model": model})
+
+    def _save_recent_searches(self, searches: list[str]) -> None:
+        self._write_settings_dict({"recent_searches": list(searches[:10])})
 
     def _has_secret(self, provider_name: str) -> bool:
         if self._secret_store is None:

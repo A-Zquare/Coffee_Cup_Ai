@@ -152,6 +152,13 @@ async def test_db_error_paths_memory_edge_cases_and_optimistic_rollback(tmp_path
     with pytest.raises(PersistenceError):
         await coord.delete_conversation_optimistic(conv.id)
     assert any("Delete failed" in e for e in errors)
+
+    c2 = conv_repo.create("Archive Me", now_ms=3000)
+    conv_repo.set_archived(c2.id, True)
+    assert conv_repo.delete_old(cutoff_ms=2500) >= 1
+    c3 = conv_repo.create("Recent Delete Me", now_ms=4000)
+    conv_repo.set_archived(c3.id, False)
+    assert conv_repo.delete_recent(cutoff_ms=3500) >= 1
     manager.close_all()
 
 
@@ -213,7 +220,22 @@ def test_hidden_startup_settings_delete_and_memory_ui(tmp_path: Path) -> None:
         vm.long_term_memories = [LongTermMemory(1, "pref", "Prefers Ubuntu", 0.9, None, 1000, 1000)]
         win._refresh_memories_ui()
         assert win._memory_list is not None and win._memory_list.get_first_child() is not None
-        vm.props.error_text = "Test error toast"
+        vm.props.error_text = "Missing API key for provider 'groq'"
+        vm.record_search("python files")
+        vm.record_search("gtk4 panel")
+        assert vm.recent_searches == ["gtk4 panel", "python files"]
+        assert app._load_settings_payload()[2] == ["gtk4 panel", "python files"]
+        win._on_recent_search_clicked(win.clear_search_button, "python files")
+        assert win.search_entry.get_text() == "python files"
+        win._on_clear_search_clicked(win.clear_search_button)
+        assert win.search_entry.get_text() == ""
+        vm.remove_recent_search("gtk4 panel")
+        assert vm.recent_searches == ["python files"]
+        vm.clear_recent_searches()
+        assert vm.recent_searches == []
+        vm.archive_conversation(999, archived=True)
+        vm.clear_old_conversations()
+        vm.clear_recent_conversations()
         vm.run_search("")
         assert vm.search_hits == []
         vm.delete_conversation(999)

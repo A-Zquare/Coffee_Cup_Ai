@@ -91,6 +91,30 @@ class ConversationService:
         """Optimistically delete a conversation."""
         return self._optimistic.delete_conversation_optimistic(conversation_id)
 
+    def archive_conversation(self, conversation_id: int, archived: bool = True) -> None:
+        """Move a conversation between Recent and Old buckets."""
+        resolved_id = self._optimistic.resolve_conversation_id(conversation_id)
+        if resolved_id > 0:
+            self._repo.set_archived(resolved_id, archived)
+        if archived:
+            self._optimistic.state.recent_conversations = [
+                c for c in self._optimistic.state.recent_conversations if c.id != resolved_id
+            ]
+
+    def clear_old(self, now_ms: int | None = None) -> int:
+        """Delete all old and archived conversations."""
+        now = int(time.time() * 1000) if now_ms is None else now_ms
+        cutoff = now - self._recent_window_ms
+        return self._repo.delete_old(cutoff_ms=cutoff)
+
+    def clear_recent(self, now_ms: int | None = None) -> int:
+        """Delete all recent unarchived conversations."""
+        now = int(time.time() * 1000) if now_ms is None else now_ms
+        cutoff = now - self._recent_window_ms
+        self._optimistic.state.recent_conversations.clear()
+        self._optimistic.state.messages_by_conversation.clear()
+        return self._repo.delete_recent(cutoff_ms=cutoff)
+
 
 class SearchService:
     """Async FTS5 search wrapper for the Search panel."""

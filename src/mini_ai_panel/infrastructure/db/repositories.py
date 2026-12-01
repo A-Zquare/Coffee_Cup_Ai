@@ -102,15 +102,39 @@ class SQLiteConversationRepository:
     def set_archived(self, conversation_id: int, archived: bool) -> None:
         """Mark or unmark a conversation as archived (Old)."""
         with self._manager.transaction() as conn:
-            conn.execute(
-                "UPDATE conversations SET archived = ? WHERE id = ?",
-                (1 if archived else 0, conversation_id),
-            )
+            if archived:
+                conn.execute(
+                    "UPDATE conversations SET archived = 1 WHERE id = ?",
+                    (conversation_id,),
+                )
+            else:
+                conn.execute(
+                    "UPDATE conversations SET archived = 0, updated_at_ms = ? WHERE id = ?",
+                    (_now_ms(), conversation_id),
+                )
 
     def delete(self, conversation_id: int) -> None:
         """Delete a conversation and cascade to messages and summaries."""
         with self._manager.transaction() as conn:
             conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+
+    def delete_old(self, cutoff_ms: int) -> int:
+        """Delete all archived or older-than-cutoff conversations."""
+        with self._manager.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM conversations WHERE archived = 1 OR updated_at_ms < ?",
+                (cutoff_ms,),
+            )
+            return cur.rowcount
+
+    def delete_recent(self, cutoff_ms: int) -> int:
+        """Delete all unarchived conversations within the recent window."""
+        with self._manager.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM conversations WHERE archived = 0 AND updated_at_ms >= ?",
+                (cutoff_ms,),
+            )
+            return cur.rowcount
 
     def list_recent(
         self,

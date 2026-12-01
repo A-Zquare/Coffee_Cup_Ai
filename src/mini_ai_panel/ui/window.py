@@ -151,20 +151,64 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.recent_list = self._make_scrolled_list()
         self.old_list = self._make_scrolled_list()
 
+        recent_box, self.clear_recent_button = self._make_bucket_panel(
+            _("Recent Conversations"),
+            _("Clear Recent"),
+            lambda _b: self._vm.clear_recent_conversations(),
+            self.recent_list["scroll"],
+        )
+        old_box, self.clear_old_button = self._make_bucket_panel(
+            _("Old & Archived"),
+            _("Remove Old"),
+            lambda _b: self._vm.clear_old_conversations(),
+            self.old_list["scroll"],
+        )
+
         search_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        search_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text(_("Search messages and memories..."))
+        self.search_entry.set_hexpand(True)
+        self.search_entry.set_placeholder_text(_("Search all chats and memories..."))
         self.search_entry.connect("search-changed", self._on_search_changed)
-        search_box.append(self.search_entry)
+        self.search_entry.connect("activate", self._on_search_activated)
+
+        self.clear_search_button = Gtk.Button(label=_("Clear"))
+        self.clear_search_button.add_css_class("flat")
+        self.clear_search_button.set_tooltip_text(_("Clear search query"))
+        self.clear_search_button.connect("clicked", self._on_clear_search_clicked)
+
+        search_bar.append(self.search_entry)
+        search_bar.append(self.clear_search_button)
+        search_box.append(search_bar)
         self.search_list = self._make_scrolled_list()
         search_box.append(self.search_list["scroll"])
 
-        self.dropdown_stack.add_named(self.recent_list["scroll"], ConversationBucket.RECENT.value)
-        self.dropdown_stack.add_named(self.old_list["scroll"], ConversationBucket.OLD.value)
+        self.dropdown_stack.add_named(recent_box, ConversationBucket.RECENT.value)
+        self.dropdown_stack.add_named(old_box, ConversationBucket.OLD.value)
         self.dropdown_stack.add_named(search_box, ConversationBucket.SEARCH.value)
 
         box.append(self.dropdown_stack)
         root.append(self.dropdown_revealer)
+
+    @staticmethod
+    def _make_bucket_panel(
+        title: str,
+        clear_label: str,
+        on_clear: Any,
+        scroll_widget: Gtk.Widget,
+    ) -> tuple[Gtk.Box, Gtk.Button]:
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        lbl = Gtk.Label(label=title, hexpand=True, xalign=0)
+        lbl.add_css_class("mini-ai-row-subtitle")
+        clear_btn = Gtk.Button(label=clear_label)
+        clear_btn.add_css_class("flat")
+        clear_btn.connect("clicked", on_clear)
+        header.append(lbl)
+        header.append(clear_btn)
+        panel.append(header)
+        panel.append(scroll_widget)
+        return panel, clear_btn
 
     @staticmethod
     def _make_scrolled_list() -> dict[str, Any]:
@@ -271,6 +315,17 @@ class AssistantWindow(Adw.ApplicationWindow):
             GLib.source_remove(self._search_timeout_id)
         query = entry.get_text()
         self._search_timeout_id = GLib.timeout_add(180, self._trigger_search, query)
+
+    def _on_search_activated(self, entry: Gtk.SearchEntry) -> None:
+        query = entry.get_text().strip()
+        if query:
+            self._vm.record_search(query)
+            self._vm.run_search(query)
+
+    def _on_clear_search_clicked(self, _btn: Gtk.Button) -> None:
+        self.search_entry.set_text("")
+        self._vm.run_search("")
+        self.search_entry.grab_focus()
 
     def _trigger_search(self, query: str) -> bool:
         self._search_timeout_id = 0
@@ -578,7 +633,12 @@ class AssistantWindow(Adw.ApplicationWindow):
     def _on_vm_error_changed(self, _obj: object, _pspec: object) -> None:
         err = str(self._vm.props.error_text)
         if err:
-            self._toast_overlay.add_toast(Adw.Toast(title=err))
+            toast = Adw.Toast(title=err)
+            lowered = err.lower()
+            if "api key" in lowered or "authentication" in lowered:
+                toast.set_button_label(_("Settings"))
+                toast.connect("button-clicked", lambda _t: self._open_settings_dialog())
+            self._toast_overlay.add_toast(toast)
 
     def _on_vm_dropdown_changed(self, _obj: object, _pspec: object) -> None:
         self.dropdown_revealer.set_reveal_child(bool(self._vm.props.dropdown_open))
@@ -628,12 +688,15 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.chat_view.scroll_mark_onscreen(self._end_mark)
 
     def _refresh_lists_ui(self) -> None:
+        self.clear_recent_button.set_sensitive(bool(self._vm.recent_conversations))
+        self.clear_old_button.set_sensitive(bool(self._vm.old_conversations))
         self._populate_conv_list(
             self.recent_list["list"],
             self._vm.recent_conversations,
             _("No recent conversations"),
             has_more=self._vm.has_more_recent,
             on_more=self._vm.load_more_recent,
+            is_old=False,
         )
         self._populate_conv_list(
             self.old_list["list"],
@@ -641,6 +704,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             _("No older conversations"),
             has_more=self._vm.has_more_old,
             on_more=self._vm.load_more_old,
+            is_old=True,
         )
         self._populate_search_list(self.search_list["list"], self._vm.search_hits)
 
@@ -651,6 +715,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         empty_label: str,
         has_more: bool = False,
         on_more: Any = None,
+        is_old: bool = False,
     ) -> None:
         self._clear_listbox(listbox)
         if not items:
@@ -671,6 +736,17 @@ class AssistantWindow(Adw.ApplicationWindow):
                 "clicked",
                 lambda _b, cid=conv.id, t=conv.title: self._vm.select_conversation(cid, t),
             )
+            archive_btn = Gtk.Button(
+                icon_name="edit-undo-symbolic" if is_old else "folder-symbolic"
+            )
+            archive_btn.add_css_class("flat")
+            archive_btn.set_tooltip_text(_("Move back to Recent") if is_old else _("Move to Old"))
+            archive_btn.connect(
+                "clicked",
+                lambda _b, cid=conv.id, target=not is_old: self._vm.archive_conversation(
+                    cid, archived=target
+                ),
+            )
             del_btn = Gtk.Button(icon_name="user-trash-symbolic")
             del_btn.add_css_class("flat")
             del_btn.set_tooltip_text(_("Delete conversation"))
@@ -679,6 +755,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 lambda _b, cid=conv.id: self._vm.delete_conversation(cid),
             )
             row.append(btn)
+            row.append(archive_btn)
             row.append(del_btn)
             listbox.append(row)
 
@@ -690,19 +767,49 @@ class AssistantWindow(Adw.ApplicationWindow):
 
     def _populate_search_list(self, listbox: Gtk.ListBox, hits: list[SearchHit]) -> None:
         self._clear_listbox(listbox)
-        if not str(self._vm.props.search_query).strip():
-            hint = Gtk.Label(
-                label=_("Type to search messages, titles, and memories..."),
-                xalign=0,
-            )
-            hint.add_css_class("mini-ai-row-subtitle")
-            listbox.append(hint)
+        active_query = str(self._vm.props.search_query).strip()
+        if not active_query:
+            if not self._vm.recent_searches:
+                hint = Gtk.Label(
+                    label=_("Type to search messages, titles, and memories..."),
+                    xalign=0,
+                )
+                hint.add_css_class("mini-ai-row-subtitle")
+                listbox.append(hint)
+                return
+
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            hdr_lbl = Gtk.Label(label=_("Recent Searches"), hexpand=True, xalign=0)
+            hdr_lbl.add_css_class("mini-ai-row-subtitle")
+            clear_btn = Gtk.Button(label=_("Clear Searches"))
+            clear_btn.add_css_class("flat")
+            clear_btn.connect("clicked", lambda _b: self._vm.clear_recent_searches())
+            header.append(hdr_lbl)
+            header.append(clear_btn)
+            listbox.append(header)
+
+            for query_text in self._vm.recent_searches:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+                q_btn = Gtk.Button(label=query_text, hexpand=True)
+                q_btn.add_css_class("flat")
+                q_btn.connect("clicked", self._on_recent_search_clicked, query_text)
+                rm_btn = Gtk.Button(icon_name="window-close-symbolic")
+                rm_btn.add_css_class("flat")
+                rm_btn.set_tooltip_text(_("Remove recent search"))
+                rm_btn.connect(
+                    "clicked", lambda _b, qt=query_text: self._vm.remove_recent_search(qt)
+                )
+                row.append(q_btn)
+                row.append(rm_btn)
+                listbox.append(row)
             return
+
         if not hits:
             listbox.append(Gtk.Label(label=_("No matching results"), xalign=0))
             return
         for hit in hits:
-            btn = Gtk.Button()
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            btn = Gtk.Button(hexpand=True)
             btn.add_css_class("flat")
             vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             vbox.append(Gtk.Label(label=f"[{hit.source_type}] {hit.title}", xalign=0))
@@ -713,11 +820,31 @@ class AssistantWindow(Adw.ApplicationWindow):
             if hit.conversation_id is not None:
                 btn.connect(
                     "clicked",
-                    lambda _b, cid=hit.conversation_id, t=hit.title: self._vm.select_conversation(
-                        cid, t
+                    lambda _b, cid=hit.conversation_id, t=hit.title, q=active_query: (
+                        self._on_search_hit_clicked(cid, t, q)
                     ),
                 )
-            listbox.append(btn)
+                del_btn = Gtk.Button(icon_name="user-trash-symbolic")
+                del_btn.add_css_class("flat")
+                del_btn.set_tooltip_text(_("Delete conversation"))
+                del_btn.connect(
+                    "clicked",
+                    lambda _b, cid=hit.conversation_id: self._vm.delete_conversation(cid),
+                )
+                row.append(btn)
+                row.append(del_btn)
+            else:
+                row.append(btn)
+            listbox.append(row)
+
+    def _on_search_hit_clicked(self, conversation_id: int, title: str, query_text: str) -> None:
+        self._vm.record_search(query_text)
+        self._vm.select_conversation(conversation_id, title)
+
+    def _on_recent_search_clicked(self, _btn: Gtk.Button, query_text: str) -> None:
+        self.search_entry.set_text(query_text)
+        self._vm.record_search(query_text)
+        self._vm.run_search(query_text)
 
     def _is_open_on(self, bucket: ConversationBucket) -> bool:
         return bool(self._vm.props.dropdown_open) and str(self._vm.props.active_tab) == bucket.value

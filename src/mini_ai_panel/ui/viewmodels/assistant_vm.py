@@ -52,6 +52,8 @@ class AssistantViewModel(GObject.Object):
         on_configure_provider: Callable[[str, str | None, str | None], None] | None = None,
         on_check_secret: Callable[[str], bool] | None = None,
         on_delete_secret: Callable[[str], None] | None = None,
+        initial_recent_searches: list[str] | None = None,
+        on_save_recent_searches: Callable[[list[str]], None] | None = None,
     ) -> None:
         super().__init__()
         self._conv_svc = conversation_service
@@ -62,10 +64,12 @@ class AssistantViewModel(GObject.Object):
         self._on_configure_provider = on_configure_provider
         self._on_check_secret = on_check_secret
         self._on_delete_secret = on_delete_secret
+        self._on_save_recent_searches = on_save_recent_searches
 
         self.recent_conversations: list[Conversation] = []
         self.old_conversations: list[Conversation] = []
         self.search_hits: list[SearchHit] = []
+        self.recent_searches: list[str] = list(initial_recent_searches or [])
         self.active_messages: list[Message] = []
         self.long_term_memories: list[LongTermMemory] = []
         self.has_more_recent = False
@@ -172,6 +176,60 @@ class AssistantViewModel(GObject.Object):
             self._bridge.run_on_main(self._refresh_after_delete)
 
         self._bridge.submit(_del())
+
+    def archive_conversation(self, conversation_id: int, archived: bool = True) -> None:
+        """Move a conversation between Recent and Old lists."""
+
+        def _archive() -> None:
+            self._conv_svc.archive_conversation(conversation_id, archived=archived)
+            self._bridge.run_on_main(self._refresh_after_delete)
+
+        self._bridge.submit(self._run_sync(_archive))
+
+    def clear_old_conversations(self) -> None:
+        """Delete all old/archived conversations."""
+
+        def _clear() -> None:
+            self._conv_svc.clear_old()
+            self._bridge.run_on_main(self._refresh_old)
+
+        self._bridge.submit(self._run_sync(_clear))
+
+    def clear_recent_conversations(self) -> None:
+        """Delete all recent conversations and reset active draft if it was in Recent."""
+        if int(self.props.active_conversation_id) != 0:
+            self.start_new_conversation()
+
+        def _clear() -> None:
+            self._conv_svc.clear_recent()
+            self._bridge.run_on_main(self._refresh_recent)
+
+        self._bridge.submit(self._run_sync(_clear))
+
+    def record_search(self, query: str) -> None:
+        """Store a non-empty search query in bounded recent searches history."""
+        clean = query.strip()
+        if not clean:
+            return
+        updated = [clean, *[q for q in self.recent_searches if q.lower() != clean.lower()]]
+        self.recent_searches = updated[:10]
+        if self._on_save_recent_searches is not None:
+            self._on_save_recent_searches(self.recent_searches)
+        self._emit_lists_changed()
+
+    def remove_recent_search(self, query: str) -> None:
+        """Remove a single query from recent searches history."""
+        self.recent_searches = [q for q in self.recent_searches if q != query]
+        if self._on_save_recent_searches is not None:
+            self._on_save_recent_searches(self.recent_searches)
+        self._emit_lists_changed()
+
+    def clear_recent_searches(self) -> None:
+        """Clear all saved recent search queries."""
+        self.recent_searches = []
+        if self._on_save_recent_searches is not None:
+            self._on_save_recent_searches(self.recent_searches)
+        self._emit_lists_changed()
 
     def run_search(self, query: str) -> None:
         """Run async FTS5 search from the Search panel."""
