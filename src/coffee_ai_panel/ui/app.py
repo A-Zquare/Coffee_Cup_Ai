@@ -131,7 +131,9 @@ class AssistantApplication(Adw.Application):
             else _default_config_dir() / "secrets.enc"
         )
         self._secret_store = SecretServiceStore(
-            fallback_path=fallback_secrets, allow_env_fallback=False
+            fallback_path=fallback_secrets,
+            allow_env_fallback=False,
+            use_keyring=False,
         )
         conv_repo.prune(max_conversations=500)
 

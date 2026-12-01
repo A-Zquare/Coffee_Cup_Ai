@@ -448,8 +448,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._onboard_hint.add_css_class("mini-ai-row-subtitle")
         self._onboard_hint.set_wrap(True)
 
-        self._onboard_key = Gtk.PasswordEntry()
-        self._onboard_key.set_show_peek_icon(True)
+        self._onboard_key = Gtk.Entry()
         self._onboard_key.set_property("placeholder-text", _("Paste your API key here..."))
 
         def _sync_hint(_dd: object = None, _pspec: object = None) -> None:
@@ -711,9 +710,8 @@ class AssistantWindow(Adw.ApplicationWindow):
             key_status_label = Gtk.Label(xalign=0)
             key_status_label.add_css_class("mini-ai-row-subtitle")
 
-            key_entry = Gtk.PasswordEntry()
-            key_entry.set_show_peek_icon(True)
-            key_entry.set_property("placeholder-text", _("Enter API Key (encrypted storage)"))
+            key_entry = Gtk.Entry()
+            key_entry.set_property("placeholder-text", _("Enter API Key"))
 
             syncing_ui = False
             current_models: list[str] = []
@@ -730,7 +728,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                     key_status_label.set_text(_("API key status: Not set — paste your key below"))
                     key_status_label.remove_css_class("mini-ai-security-note")
                     key_entry.set_property(
-                        "placeholder-text", _("Paste API Key (stored in GNOME Keyring)")
+                        "placeholder-text", _("Paste API Key")
                     )
 
             def _sync_provider_widgets(use_vm_model: bool) -> None:
@@ -821,7 +819,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn_row.append(clear_key_btn)
 
             security_note = Gtk.Label(
-                label=_("Security: API keys stay in GNOME Keyring / encrypted local vault."),
+                label=_("API keys are saved encrypted locally on your device (no password prompt)."),
                 xalign=0,
             )
             security_note.set_wrap(True)
