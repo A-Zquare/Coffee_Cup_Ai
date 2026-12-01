@@ -89,6 +89,9 @@ export default class MiniAIPanelExtension extends Extension {
         this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
             this._anchorIfAssistant(win);
         });
+        this._focusWindowId = global.display.connect('notify::focus-window', () => {
+            this._anchorIfAssistant(global.display.focus_window);
+        });
     }
 
     _anchorIfAssistant(win) {
@@ -96,13 +99,15 @@ export default class MiniAIPanelExtension extends Extension {
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
-        if (!wmClass.includes('mini-ai-panel') && !title.includes('mini ai'))
+        if (!wmClass.includes('mini-ai-panel') && !title.includes('coffee'))
             return;
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             const monitor = Main.layoutManager.primaryMonitor;
             if (!monitor)
                 return GLib.SOURCE_REMOVE;
             const rect = win.get_frame_rect();
+            if (rect.width > 460)
+                return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
             const x = monitor.x + monitor.width - rect.width - 8;
             const y = monitor.y + panelHeight + 6;
@@ -127,6 +132,10 @@ export default class MiniAIPanelExtension extends Extension {
         if (this._windowCreatedId) {
             global.display.disconnect(this._windowCreatedId);
             this._windowCreatedId = 0;
+        }
+        if (this._focusWindowId) {
+            global.display.disconnect(this._focusWindowId);
+            this._focusWindowId = 0;
         }
         if (this._indicator) {
             this._indicator.destroy();

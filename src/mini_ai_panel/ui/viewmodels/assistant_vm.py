@@ -39,7 +39,7 @@ class AssistantViewModel(GObject.Object):
     active_conversation_id = GObject.Property(type=int, default=0)
     active_conversation_title = GObject.Property(type=str, default="New Conversation")
     active_provider_name = GObject.Property(type=str, default="groq")
-    active_model_name = GObject.Property(type=str, default="llama-3.1-8b-instant")
+    active_model_name = GObject.Property(type=str, default="openai/gpt-oss-20b")
     auto_memory_enabled = GObject.Property(type=bool, default=True)
 
     def __init__(

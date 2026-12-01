@@ -169,13 +169,12 @@ PROVIDER_CATALOG: tuple[ProviderPreset, ...] = (
         name="groq",
         display_name="Groq (Free Tier)",
         free_tier_hint="Free API key at console.groq.com/keys",
-        default_model="llama-3.1-8b-instant",
+        default_model="openai/gpt-oss-20b",
         models=(
-            "llama-3.1-8b-instant",
-            "llama-3.3-70b-versatile",
             "openai/gpt-oss-20b",
-            "meta-llama/llama-4-scout-17b-16e-instruct",
-            "qwen/qwen3-32b",
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-120b",
+            "allam-2-7b",
         ),
     ),
     ProviderPreset(

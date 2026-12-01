@@ -95,6 +95,24 @@ if [ -n "\${SUDO_USER:-}" ] && command -v gnome-extensions >/dev/null 2>&1; then
     su - "\$SUDO_USER" -c "gsettings set org.gnome.shell disable-user-extensions false" >/dev/null 2>&1 || true
     su - "\$SUDO_USER" -c "gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
 fi
+
+if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
+    KB_PATH="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/coffee-ai/"
+    su - "\$SUDO_USER" -c "
+        CUR=\$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)
+        if ! echo \"\$CUR\" | grep -q 'coffee-ai'; then
+            if [ \"\$CUR\" = '@as []' ] || [ \"\$CUR\" = '[]' ]; then
+                NEW=\"['\${KB_PATH}']\"
+            else
+                NEW=\$(echo \"\$CUR\" | sed \"s/]$/, '\${KB_PATH}']/\")
+            fi
+            gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \"\$NEW\"
+        fi
+        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} name 'Coffee AI'
+        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} command '/usr/bin/mini-ai-panel --toggle'
+        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} binding '<Control><Alt>c'
+    " >/dev/null 2>&1 || true
+fi
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN/postinst"
 

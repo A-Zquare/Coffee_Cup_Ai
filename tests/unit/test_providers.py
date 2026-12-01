@@ -150,7 +150,7 @@ def test_provider_presets_include_efficient_free_models() -> None:
     groq_preset = get_provider_preset("groq")
     nim_preset = get_provider_preset("nim")
     gemini_preset = get_provider_preset("gemini")
-    assert groq_preset is not None and "llama-3.1-8b-instant" in groq_preset.models
+    assert groq_preset is not None and "openai/gpt-oss-20b" in groq_preset.models
     assert nim_preset is not None and "google/gemma-3-4b-it" in nim_preset.models
     assert gemini_preset is not None and "gemini-2.5-flash-lite" in gemini_preset.models
     assert get_provider_preset("unknown") is None
@@ -185,7 +185,7 @@ async def test_provider_retries_network_errors_and_validation() -> None:
     try:
         groq = create_provider("groq", store, client=r_client)
         assert groq.name == "groq"
-        assert groq.model == "llama-3.1-8b-instant"
+        assert groq.model == "openai/gpt-oss-20b"
         assert groq.capabilities().streaming is True
         assert "".join([c async for c in groq.stream_chat(_sample_messages())]) == "Recovered"
 

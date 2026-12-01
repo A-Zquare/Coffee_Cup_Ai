@@ -22,24 +22,139 @@ from mini_ai_panel.domain.models import (  # noqa: E402
     SearchHit,
     get_provider_preset,
 )
-from mini_ai_panel.ui.coffee_pet import CoffeePetWidget  # noqa: E402
+from mini_ai_panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
 from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 
 _ = gettext.gettext
 _CSS_LOADED = False
 _STYLE_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
-MAX_VISIBLE_MESSAGES = 60
+MAX_VISIBLE_MESSAGES = 30
 
 _CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
 _BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+)\*\*")
+_HEADING_RE = re.compile(r"^#{1,4}\s+(.+)$")
+_BULLET_RE = re.compile(r"^\s*[-*]\s+(.+)$")
 
 
 def _to_safe_pango(text: str) -> str:
-    """Convert basic markdown (**bold**, `code`) to escaped Pango markup safely."""
-    escaped = html.escape(text, quote=False)
-    escaped = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", escaped)
-    return _BOLD_SPAN_RE.sub(r"<b>\1</b>", escaped)
+    """Convert markdown prose (headings, bullets, **bold**, `code`) to escaped Pango."""
+    lines_out: list[str] = []
+    for raw_line in text.splitlines():
+        h_match = _HEADING_RE.match(raw_line)
+        if h_match:
+            inner = html.escape(h_match.group(1), quote=False)
+            inner = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", inner)
+            inner = _BOLD_SPAN_RE.sub(r"\1", inner)
+            lines_out.append(f"<b>{inner}</b>")
+            continue
+        b_match = _BULLET_RE.match(raw_line)
+        prefix = "  •  " if b_match else ""
+        content = b_match.group(1) if b_match else raw_line
+        escaped = html.escape(content, quote=False)
+        escaped = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", escaped)
+        escaped = _BOLD_SPAN_RE.sub(r"<b>\1</b>", escaped)
+        lines_out.append(f"{prefix}{escaped}")
+    return "\n".join(lines_out)
+
+
+def _is_table_sep(line: str) -> bool:
+    stripped = line.strip()
+    if "|" not in stripped:
+        return False
+    cleaned = stripped.strip("|").replace("|", "").replace("-", "").replace(":", "").strip()
+    return cleaned == "" and "-" in stripped
+
+
+def _parse_table_row(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _populate_structured_body(container: Gtk.Box, text: str) -> None:
+    """Render prose, fenced code blocks, and markdown tables as structured GTK4 widgets."""
+    lines = text.splitlines()
+    idx = 0
+    prose_buf: list[str] = []
+
+    def _flush_prose() -> None:
+        if not prose_buf:
+            return
+        chunk = "\n".join(prose_buf).strip("\n")
+        prose_buf.clear()
+        if not chunk:
+            return
+        lbl = Gtk.Label(xalign=0)
+        lbl.set_wrap(True)
+        lbl.set_wrap_mode(2)
+        lbl.set_selectable(True)
+        lbl.set_max_width_chars(44)
+        lbl.set_markup(_to_safe_pango(chunk))
+        container.append(lbl)
+
+    while idx < len(lines):
+        line = lines[idx]
+        if line.strip().startswith("```"):
+            _flush_prose()
+            idx += 1
+            code_lines: list[str] = []
+            while idx < len(lines) and not lines[idx].strip().startswith("```"):
+                code_lines.append(lines[idx])
+                idx += 1
+            if idx < len(lines):
+                idx += 1
+            code_lbl = Gtk.Label(label="\n".join(code_lines), xalign=0)
+            code_lbl.set_wrap(True)
+            code_lbl.set_wrap_mode(2)
+            code_lbl.set_selectable(True)
+            code_lbl.set_max_width_chars(44)
+            code_lbl.add_css_class("mini-ai-code-block")
+            container.append(code_lbl)
+            continue
+
+        if (
+            "|" in line
+            and idx + 1 < len(lines)
+            and _is_table_sep(lines[idx + 1])
+        ):
+            _flush_prose()
+            headers = _parse_table_row(line)
+            idx += 2
+            rows: list[list[str]] = []
+            while idx < len(lines) and "|" in lines[idx] and lines[idx].strip():
+                rows.append(_parse_table_row(lines[idx]))
+                idx += 1
+
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            card.add_css_class("mini-ai-table-card")
+            grid = Gtk.Grid(column_spacing=12, row_spacing=6)
+            for col_i, h_text in enumerate(headers):
+                hlbl = Gtk.Label(xalign=0)
+                hlbl.set_wrap(True)
+                hlbl.set_wrap_mode(2)
+                hlbl.set_selectable(True)
+                hlbl.set_max_width_chars(18)
+                hlbl.add_css_class("mini-ai-table-header")
+                hlbl.set_markup(_to_safe_pango(h_text))
+                grid.attach(hlbl, col_i, 0, 1, 1)
+            for row_i, row_cells in enumerate(rows, start=1):
+                for col_i in range(len(headers)):
+                    cell_text = row_cells[col_i] if col_i < len(row_cells) else ""
+                    clbl = Gtk.Label(xalign=0, yalign=0)
+                    clbl.set_wrap(True)
+                    clbl.set_wrap_mode(2)
+                    clbl.set_selectable(True)
+                    clbl.set_max_width_chars(24)
+                    clbl.add_css_class("mini-ai-table-cell")
+                    clbl.set_markup(_to_safe_pango(cell_text))
+                    grid.attach(clbl, col_i, row_i, 1, 1)
+            card.append(grid)
+            container.append(card)
+            continue
+
+        prose_buf.append(line)
+        idx += 1
+
+    _flush_prose()
 
 
 def load_css_once() -> None:
@@ -66,18 +181,23 @@ class AssistantWindow(Adw.ApplicationWindow):
         load_css_once()
         self._vm = view_model
         self._allow_quit = False
+        self._is_popout = False
         self._search_timeout_id: int = 0
         self._scroll_idle_id: int = 0
+        self._typing_timer_id: int = 0
+        self._typing_step: int = 0
         self._settings_dialog: Adw.Window | None = None
         self._memory_list: Gtk.ListBox | None = None
         self._settings_refresh: Any = None
         self._active_stream_label: Gtk.Label | None = None
+        self._active_pour_loader: CoffeePourLoader | None = None
         self._active_stream_chunks: list[str] = []
         self._transcript_entries: list[str] = []
 
         self.set_default_size(420, 640)
         self.set_size_request(360, 480)
         self.set_decorated(False)
+        self.set_resizable(False)
         self.add_css_class("mini-ai-panel-window")
         self.connect("close-request", self._on_close_request)
 
@@ -133,6 +253,11 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         self.spinner = Gtk.Spinner()
 
+        self.popout_button = Gtk.Button(icon_name="window-new-symbolic")
+        self.popout_button.add_css_class("flat")
+        self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
+        self.popout_button.connect("clicked", self._on_popout_clicked)
+
         self.settings_button = Gtk.Button(icon_name="emblem-system-symbolic")
         self.settings_button.add_css_class("flat")
         self.settings_button.set_tooltip_text(_("Provider & Memory Settings (Ctrl+,)"))
@@ -143,10 +268,32 @@ class AssistantWindow(Adw.ApplicationWindow):
         hide_btn.set_tooltip_text(_("Hide Popup (Esc)"))
         hide_btn.connect("clicked", lambda _b: self.set_visible(False))
 
-        for widget in (self.coffee_pet, title_box, self.spinner, self.settings_button, hide_btn):
+        for widget in (
+            self.coffee_pet,
+            title_box,
+            self.spinner,
+            self.popout_button,
+            self.settings_button,
+            hide_btn,
+        ):
             header.append(widget)
 
         root.append(handle)
+
+    def _on_popout_clicked(self, _btn: Gtk.Button) -> None:
+        self._is_popout = not self._is_popout
+        if self._is_popout:
+            self.set_decorated(True)
+            self.set_resizable(True)
+            self.set_default_size(680, 720)
+            self.popout_button.set_icon_name("view-restore-symbolic")
+            self.popout_button.set_tooltip_text(_("Pin back to top-right popup"))
+        else:
+            self.set_decorated(False)
+            self.set_resizable(False)
+            self.set_default_size(420, 640)
+            self.popout_button.set_icon_name("window-new-symbolic")
+            self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
 
     def _on_pet_coffee(self) -> None:
         self._toast_overlay.add_toast(Adw.Toast(title=_("Coffee is awake and ready to help!")))
@@ -421,8 +568,32 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._append_bubble("user", text)
         self._active_stream_chunks = []
         self._active_stream_label = self._append_bubble("assistant", "")
+        self._start_typing_indicator()
         self.prompt_entry.set_text("")
         self._vm.send_prompt(text)
+
+    def _start_typing_indicator(self) -> None:
+        self._stop_typing_indicator()
+        if self._active_stream_label is None:
+            return
+        bubble = self._active_stream_label.get_parent()
+        if isinstance(bubble, Gtk.Box):
+            loader = CoffeePourLoader()
+            bubble.append(loader)
+            self._active_pour_loader = loader
+            self._active_stream_label.set_visible(False)
+
+    def _stop_typing_indicator(self) -> None:
+        if self._typing_timer_id != 0:
+            GLib.source_remove(self._typing_timer_id)
+            self._typing_timer_id = 0
+        if self._active_pour_loader is not None:
+            parent = self._active_pour_loader.get_parent()
+            if isinstance(parent, Gtk.Box):
+                parent.remove(self._active_pour_loader)
+            self._active_pour_loader = None
+        if self._active_stream_label is not None:
+            self._active_stream_label.set_visible(True)
 
     def _on_cancel_clicked(self, _btn: Gtk.Button) -> None:
         self._vm.cancel_stream()
@@ -513,9 +684,18 @@ class AssistantWindow(Adw.ApplicationWindow):
 
             def _update_key_status(provider_name: str) -> None:
                 if self._vm.has_provider_secret(provider_name):
-                    key_status_label.set_text(_("API key status: Configured"))
+                    key_status_label.set_text(_("✓ API Key Saved (encrypted & active)"))
+                    key_status_label.add_css_class("mini-ai-security-note")
+                    key_entry.set_property(
+                        "placeholder-text",
+                        _("••••••••••••  (saved — paste new key to replace)"),
+                    )
                 else:
-                    key_status_label.set_text(_("API key status: Not set (enter key below)"))
+                    key_status_label.set_text(_("API key status: Not set — paste your key below"))
+                    key_status_label.remove_css_class("mini-ai-security-note")
+                    key_entry.set_property(
+                        "placeholder-text", _("Paste API Key (stored in GNOME Keyring)")
+                    )
 
             def _sync_provider_widgets(use_vm_model: bool) -> None:
                 nonlocal syncing_ui, current_models
@@ -565,7 +745,6 @@ class AssistantWindow(Adw.ApplicationWindow):
                 new_key = key_entry.get_text().strip() or None
                 self._vm.configure_provider(provider_name, chosen_model, new_key)
                 if not str(self._vm.props.error_text):
-                    key_entry.set_text("")
                     _update_key_status(provider_name)
                     self._refresh_empty_state()
                     active_m = str(self._vm.props.active_model_name)
@@ -714,11 +893,20 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.coffee_pet.set_state("thinking")
             self.model_pill_button.set_label(_("Coffee is thinking..."))
         else:
+            self._stop_typing_indicator()
             self.spinner.stop()
             self.model_pill_button.set_label(self._ready_subtitle())
             if self._active_stream_label is not None and self._active_stream_chunks:
                 full = "".join(self._active_stream_chunks)
-                self._active_stream_label.set_markup(_to_safe_pango(full))
+                bubble = self._active_stream_label.get_parent()
+                if isinstance(bubble, Gtk.Box):
+                    bubble.remove(self._active_stream_label)
+                    structured = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                    _populate_structured_body(structured, full)
+                    bubble.append(structured)
+                    setattr(bubble, "_coffee_raw_text", full)
+                else:
+                    self._active_stream_label.set_markup(_to_safe_pango(full))
                 if self._transcript_entries:
                     self._transcript_entries[-1] = f"{_('Coffee')}: {full}"
                 self.coffee_pet.set_state("happy")
@@ -759,6 +947,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._title_label.set_label(str(self._vm.props.active_conversation_title))
 
     def _on_token_received(self, token: str) -> None:
+        self._stop_typing_indicator()
         if self._active_stream_label is None:
             self._active_stream_chunks = []
             self._active_stream_label = self._append_bubble("assistant", "")
@@ -796,22 +985,30 @@ class AssistantWindow(Adw.ApplicationWindow):
         body_lbl.set_wrap_mode(2)  # PANGO_WRAP_WORD_CHAR
         body_lbl.set_selectable(True)
         body_lbl.set_max_width_chars(44)
-        if content:
-            if is_user:
-                body_lbl.set_text(content)
-            else:
-                body_lbl.set_markup(_to_safe_pango(content))
+        setattr(bubble, "_coffee_raw_text", content)
 
         if not is_user:
             copy_btn = Gtk.Button(icon_name="edit-copy-symbolic")
             copy_btn.add_css_class("flat")
             copy_btn.add_css_class("mini-ai-copy-btn")
             copy_btn.set_tooltip_text(_("Copy response"))
-            copy_btn.connect("clicked", lambda _b, lbl=body_lbl: self._copy_text(lbl.get_text()))
+            copy_btn.connect(
+                "clicked",
+                lambda _b, b=bubble, lbl=body_lbl: self._copy_text(
+                    getattr(b, "_coffee_raw_text", "") or lbl.get_text()
+                ),
+            )
             top_row.append(copy_btn)
 
         bubble.append(top_row)
-        bubble.append(body_lbl)
+        if content and not is_user:
+            structured = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            _populate_structured_body(structured, content)
+            bubble.append(structured)
+        else:
+            if content:
+                body_lbl.set_text(content)
+            bubble.append(body_lbl)
         self.chat_box.append(bubble)
         self._trim_excess_bubbles()
         self._scroll_to_bottom()

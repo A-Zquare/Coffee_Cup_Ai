@@ -1,13 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#3584e4"/>
-      <stop offset="100%" stop-color="#613583"/>
+      <stop offset="0%" stop-color="#3b2316"/>
+      <stop offset="100%" stop-color="#1e1410"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7ede2"/>
+      <stop offset="100%" stop-color="#dcc7b0"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
-  <path d="M18 20h28a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H30l-9 7v-7h-3a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z" fill="#ffffff" fill-opacity="0.95"/>
-  <circle cx="25" cy="32" r="2.6" fill="#3584e4"/>
-  <circle cx="32" cy="32" r="2.6" fill="#3584e4"/>
-  <circle cx="39" cy="32" r="2.6" fill="#3584e4"/>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <!-- Steam wisps -->
+  <path d="M46 42 C42 35, 50 29, 46 22" fill="none" stroke="#f5cba7" stroke-width="4" stroke-linecap="round"/>
+  <path d="M62 40 C58 32, 66 26, 62 18" fill="none" stroke="#f5cba7" stroke-width="4" stroke-linecap="round"/>
+  <path d="M78 42 C74 35, 82 29, 78 22" fill="none" stroke="#f5cba7" stroke-width="4" stroke-linecap="round"/>
+  <!-- Cup handle -->
+  <path d="M88 58 A14 14 0 0 1 88 86" fill="none" stroke="url(#cup)" stroke-width="8" stroke-linecap="round"/>
+  <!-- Cup body -->
+  <path d="M34 50 H88 V80 A20 20 0 0 1 68 100 H54 A20 20 0 0 1 34 80 Z" fill="url(#cup)"/>
+  <!-- Espresso crema top -->
+  <ellipse cx="61" cy="52" rx="24" ry="6" fill="#6f3e22"/>
+  <!-- Cute Coffee eyes -->
+  <circle cx="51" cy="73" r="4.2" fill="#2d190e"/>
+  <circle cx="71" cy="73" r="4.2" fill="#2d190e"/>
+  <ellipse cx="44" cy="80" rx="4" ry="2.2" fill="#e87e75" opacity="0.7"/>
+  <ellipse cx="78" cy="80" rx="4" ry="2.2" fill="#e87e75" opacity="0.7"/>
 </svg>

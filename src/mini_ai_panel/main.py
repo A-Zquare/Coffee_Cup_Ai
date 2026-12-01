@@ -31,13 +31,22 @@ def _sanitize_snap_gtk_env() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Launch the GTK4/Libadwaita assistant application."""
+    """Launch or toggle the GTK4/Libadwaita assistant application."""
     _sanitize_snap_gtk_env()
+    raw_args = list(sys.argv if argv is None else argv)
+    if "--toggle" in raw_args:
+        from mini_ai_panel.infrastructure.ipc import send_ipc_command
+
+        try:
+            send_ipc_command("toggle")
+            return 0
+        except Exception:
+            pass
+
     from mini_ai_panel.ui.app import AssistantApplication
 
-    raw_args = list(sys.argv if argv is None else argv)
     start_hidden = "--hidden" in raw_args or "--background" in raw_args
-    gtk_args = [arg for arg in raw_args if arg not in ("--hidden", "--background")]
+    gtk_args = [arg for arg in raw_args if arg not in ("--hidden", "--background", "--toggle")]
     app = AssistantApplication(start_hidden=start_hidden)
     return int(app.run(gtk_args))
 

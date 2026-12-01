@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import gc
 import json
 import logging
@@ -38,6 +39,7 @@ from mini_ai_panel.infrastructure.secrets import (  # noqa: E402
     install_log_redaction,
 )
 from mini_ai_panel.ui.async_bridge import AsyncioGtkBridge  # noqa: E402
+from mini_ai_panel.ui.tray import StatusNotifierTray  # noqa: E402
 from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 from mini_ai_panel.ui.window import AssistantWindow  # noqa: E402
 
@@ -85,6 +87,7 @@ class AssistantApplication(Adw.Application):
         self._bridge: AsyncioGtkBridge | None = None
         self._window: AssistantWindow | None = None
         self._ipc_server: IPCServer | None = None
+        self._tray: StatusNotifierTray | None = None
         self._vm: AssistantViewModel | None = None
         self._chat_svc: ChatService | None = None
         self._secret_store: SecretServiceStore | None = None
@@ -132,6 +135,13 @@ class AssistantApplication(Adw.Application):
         conv_repo.prune(max_conversations=500)
 
         saved_provider, saved_model = self._load_provider_settings()
+        if saved_provider == "groq" and saved_model in (
+            "llama-3.1-8b-instant",
+            "llama-3.3-70b-versatile",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "qwen/qwen3-32b",
+        ):
+            saved_model = "openai/gpt-oss-20b"
         provider_name = os.environ.get("MINI_AI_PANEL_PROVIDER") or saved_provider or "groq"
         model_name = os.environ.get("MINI_AI_PANEL_MODEL") or saved_model
         try:
@@ -222,6 +232,15 @@ class AssistantApplication(Adw.Application):
         if self._ipc_server is None:
             self._ipc_server = IPCServer(on_command=self._handle_ipc_command)
             self._bridge.submit(self._ipc_server.start())
+        if self._tray is None:
+            self._tray = StatusNotifierTray(on_command=self._dispatch_ipc_on_main)
+            self._tray.start()
+            self._vm.connect(
+                "notify::is-busy",
+                lambda vm, _p: self._tray.set_thinking(bool(vm.props.is_busy))
+                if self._tray is not None
+                else None,
+            )
 
         if self._window is None:
             self._window = AssistantWindow(self, self._vm)
@@ -233,7 +252,10 @@ class AssistantApplication(Adw.Application):
         self._window.present()
 
     def do_shutdown(self) -> None:
-        """Stop IPC server, HTTP clients, asyncio loop, and SQLite connections on exit."""
+        """Stop tray icon, IPC server, HTTP clients, asyncio loop, and SQLite connections."""
+        if self._tray is not None:
+            self._tray.stop()
+            self._tray = None
         if self._bridge is not None:
             if self._chat_svc is not None:
                 provider = getattr(self._chat_svc, "_provider", None)
@@ -264,7 +286,7 @@ class AssistantApplication(Adw.Application):
         if command == "toggle":
             if self._window.is_visible() and self._window.is_active():
                 self._window.set_visible(False)
-                gc.collect()
+                self._trim_memory()
             else:
                 self._window.present()
         elif command == "new_conversation":
@@ -274,3 +296,16 @@ class AssistantApplication(Adw.Application):
             self._window.allow_close_exit()
             self._window.destroy()
             self.quit()
+
+    def _trim_memory(self) -> None:
+        """Release idle SQLite cache pages, Python objects, and glibc heap arenas."""
+        if self._db_manager is not None:
+            try:
+                self._db_manager.get_connection().execute("PRAGMA shrink_memory")
+            except Exception:
+                pass
+        gc.collect()
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass

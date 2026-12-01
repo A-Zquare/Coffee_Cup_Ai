@@ -191,3 +191,94 @@ class CoffeePetWidget(Gtk.DrawingArea):
         cr.line_to(x + r, y + h)
         cr.arc(x + r, y + h - r, r, math.pi * 0.5, math.pi)
         cr.close_path()
+
+
+class CoffeePourLoader(Gtk.DrawingArea):
+    """Compact Cairo animation showing coffee pouring into a cup while loading."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.set_content_width(170)
+        self.set_content_height(38)
+        self._phase = 0.0
+        self._timer_id = 0
+        self.set_draw_func(self._on_draw)
+        self.connect("map", self._on_map)
+        self.connect("unmap", self._on_unmap)
+
+    def _on_map(self, _widget: Gtk.Widget) -> None:
+        if self._timer_id == 0:
+            self._timer_id = GLib.timeout_add(42, self._on_tick)
+
+    def _on_unmap(self, _widget: Gtk.Widget) -> None:
+        if self._timer_id != 0:
+            GLib.source_remove(self._timer_id)
+            self._timer_id = 0
+
+    def _on_tick(self) -> bool:
+        self._phase = (self._phase + 0.055) % 1.0
+        self.queue_draw()
+        return True
+
+    def _on_draw(self, _area: Gtk.DrawingArea, cr: Any, _w: int, height: int) -> None:
+        # Cycle: 0.0..0.75 fill cup, 0.75..1.0 gentle simmer
+        fill = min(1.0, self._phase / 0.75)
+
+        # Tilted carafe spout (top-left)
+        cr.save()
+        cr.translate(14.0, 10.0)
+        cr.rotate(0.45 + math.sin(self._phase * math.tau) * 0.05)
+        cr.set_source_rgba(0.88, 0.82, 0.76, 0.92)
+        cr.rectangle(-6.0, -5.0, 12.0, 10.0)
+        cr.fill()
+        cr.move_to(6.0, -3.5)
+        cr.line_to(11.0, -1.0)
+        cr.line_to(6.0, 2.0)
+        cr.close_path()
+        cr.fill()
+        cr.restore()
+
+        # Pouring espresso stream
+        stream_alpha = 0.95 if fill < 0.95 else (1.0 - (self._phase - 0.75) * 4.0)
+        if stream_alpha > 0.05:
+            cr.set_source_rgba(0.45, 0.24, 0.12, max(0.0, stream_alpha))
+            cr.set_line_width(2.4)
+            wobble = math.sin(self._phase * math.tau * 3.0) * 0.8
+            cr.move_to(24.0, 12.0)
+            cr.curve_to(27.5 + wobble, 17.0, 28.0 - wobble, 22.0, 28.0, 27.0)
+            cr.stroke()
+
+        # Cup outline (bottom-center-left)
+        cx, cy = 28.0, height - 10.0
+        cup_w, cup_h = 18.0, 13.0
+        left, top = cx - cup_w / 2.0, cy - cup_h / 2.0
+
+        # Rising coffee fill clipped inside cup
+        cr.save()
+        CoffeePetWidget._rounded_cup(cr, left, top, cup_w, cup_h, 4.0)
+        cr.clip()
+        fill_h = cup_h * (0.2 + 0.72 * fill)
+        cr.set_source_rgb(0.40, 0.21, 0.10)
+        cr.rectangle(left, top + cup_h - fill_h, cup_w, fill_h)
+        cr.fill()
+        # Crema ripple line
+        cr.set_source_rgb(0.80, 0.58, 0.38)
+        cr.rectangle(left, top + cup_h - fill_h, cup_w, 2.0)
+        cr.fill()
+        cr.restore()
+
+        # Cup border & handle
+        CoffeePetWidget._rounded_cup(cr, left, top, cup_w, cup_h, 4.0)
+        cr.set_source_rgba(0.94, 0.88, 0.80, 0.95)
+        cr.set_line_width(1.5)
+        cr.stroke()
+        cr.arc(cx + 9.2, cy, 3.2, -math.pi * 0.45, math.pi * 0.45)
+        cr.stroke()
+
+        # Label beside animation
+        cr.set_source_rgba(0.92, 0.88, 0.84, 0.85)
+        cr.select_font_face("Sans", 0, 0)
+        cr.set_font_size(11.5)
+        cr.move_to(48.0, height * 0.62)
+        dots = "." * (int(self._phase * 4) % 4)
+        cr.show_text(f"Pouring reply{dots}")
