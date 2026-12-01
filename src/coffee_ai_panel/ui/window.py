@@ -194,8 +194,8 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._active_stream_chunks: list[str] = []
         self._transcript_entries: list[str] = []
 
-        self.set_default_size(480, 660)
-        self.set_size_request(400, 500)
+        self.set_default_size(520, 680)
+        self.set_size_request(420, 500)
         self.set_decorated(False)
         self.set_resizable(False)
         self.add_css_class("coffe-cup-ai-window")
@@ -305,7 +305,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.popout_button.set_icon_name("view-restore-symbolic")
             self.popout_button.set_tooltip_text(_("Pin back to top-right popup"))
         else:
-            self.set_default_size(480, 660)
+            self.set_default_size(520, 680)
             self.set_decorated(False)
             self.set_resizable(False)
             self.popout_button.set_icon_name("window-new-symbolic")
@@ -397,8 +397,9 @@ class AssistantWindow(Adw.ApplicationWindow):
     @staticmethod
     def _make_scrolled_list() -> dict[str, Any]:
         scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_min_content_height(150)
-        scroll.set_max_content_height(220)
+        scroll.set_max_content_height(240)
         listbox = Gtk.ListBox()
         listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         scroll.set_child(listbox)
@@ -1129,8 +1130,14 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn = Gtk.Button(hexpand=True)
             btn.add_css_class("flat")
             vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            vbox.set_hexpand(True)
             title_lbl = Gtk.Label(label=conv.title, xalign=0)
-            sub_lbl = Gtk.Label(label=conv.preview or _("Empty conversation"), xalign=0)
+            title_lbl.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+            title_lbl.set_single_line_mode(True)
+            summary = self._format_summary_line(conv.preview)
+            sub_lbl = Gtk.Label(label=summary or _("Empty conversation"), xalign=0)
+            sub_lbl.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+            sub_lbl.set_single_line_mode(True)
             sub_lbl.add_css_class("mini-ai-row-subtitle")
             vbox.append(title_lbl)
             vbox.append(sub_lbl)
@@ -1237,6 +1244,14 @@ class AssistantWindow(Adw.ApplicationWindow):
 
     def _is_open_on(self, bucket: ConversationBucket) -> bool:
         return bool(self._vm.props.dropdown_open) and str(self._vm.props.active_tab) == bucket.value
+
+    @staticmethod
+    def _format_summary_line(raw: str) -> str:
+        if not raw:
+            return ""
+        cleaned = re.sub(r"[`*_#|>-]+", " ", raw)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        return cleaned[:80]
 
     @staticmethod
     def _clear_listbox(listbox: Gtk.ListBox) -> None:

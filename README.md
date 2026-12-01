@@ -1,6 +1,18 @@
 # Mini AI in Panel
 
+![GitHub last commit](https://img.shields.io/github/last-commit/billa/REPOSE/Mini-Ai-in-panel?color=lightgrey "GitHub last commit")
+![License](https://img.shields.io/badge/license-MIT-green "License: MIT")
+![Python](https://img.shields.io/badge/python-3.12+-blue "Python 3.12+")
+
 A lightweight, open-source GNOME Shell top-panel AI popup for Linux (GNOME 42–47). Click the top-right panel icon to open a compact Quick-Settings-style AI popup, paste your own API key directly inside the app, and chat in real time without opening a browser tab.
+
+## Table of Contents
+
+- [Highlights](#highlights)
+- [Install](#install)
+- [Supported Providers](#supported-providers)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Highlights
 
