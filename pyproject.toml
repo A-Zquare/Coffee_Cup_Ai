@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "mini-ai-in-panel"
+version = "0.1.0"
+description = "GNOME Shell AI panel extension with Python GTK4/Libadwaita assistant"
+requires-python = ">=3.10"
+license = "MIT"
+
+dependencies = [
+    "gtk4",
+    "libadwaita",
+]
+
+[project.scripts]
+mini-ai-in-panel = "mini_ai_in_panel.cli:main"
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = "--cov=mini_ai_in_panel --cov-report=term-missing"
+markers = [
+    "unit: mark test as unit test",
+    "integration: mark test as integration test",
+    "e2e: mark test as end-to-end test",
+]
+
+[tool.setuptools.packages.find]
+include = ["mini_ai_in_panel*"]
