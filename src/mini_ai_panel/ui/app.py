@@ -110,6 +110,7 @@ class AssistantApplication(Adw.Application):
 
         self._bridge = AsyncioGtkBridge()
         self._vm = self._build_view_model(data_dir)
+        self.hold()
 
     def _build_view_model(self, data_dir: Path) -> AssistantViewModel:
         assert self._db_manager is not None
@@ -295,6 +296,7 @@ class AssistantApplication(Adw.Application):
         elif command == "quit":
             self._window.allow_close_exit()
             self._window.destroy()
+            self.release()
             self.quit()
 
     def _trim_memory(self) -> None:

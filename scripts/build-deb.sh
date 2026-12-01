@@ -91,46 +91,33 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
 
-if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
+if [ -n "\${SUDO_USER:-}" ]; then
     USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
     BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
-    su - "\$SUDO_USER" -c "
-        export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'
-        gsettings set org.gnome.shell disable-user-extensions false
-        EXTS=\$(gsettings get org.gnome.shell enabled-extensions)
-        if ! echo \"\$EXTS\" | grep -q '${EXT_UUID}'; then
-            if [ \"\$EXTS\" = '@as []' ] || [ \"\$EXTS\" = '[]' ]; then
-                NEW_EXTS=\"['${EXT_UUID}']\"
-            else
-                NEW_EXTS=\$(echo \"\$EXTS\" | sed \"s/]$/, '${EXT_UUID}']/\")
-            fi
-            gsettings set org.gnome.shell enabled-extensions \"\$NEW_EXTS\"
-        fi
-    " >/dev/null 2>&1 || true
-    if command -v gnome-extensions >/dev/null 2>&1; then
-        su - "\$SUDO_USER" -c "export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'; gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
-    fi
-fi
+    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
+from gi.repository import Gio
 
-if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
-    USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
-    BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
-    KB_PATH="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/coffee-ai/"
-    su - "\$SUDO_USER" -c "
-        export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'
-        CUR=\$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)
-        if ! echo \"\$CUR\" | grep -q 'coffee-ai'; then
-            if [ \"\$CUR\" = '@as []' ] || [ \"\$CUR\" = '[]' ]; then
-                NEW=\"['\${KB_PATH}']\"
-            else
-                NEW=\$(echo \"\$CUR\" | sed \"s/]$/, '\${KB_PATH}']/\")
-            fi
-            gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \"\$NEW\"
-        fi
-        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} name 'Coffee AI'
-        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} command '/usr/bin/mini-ai-panel --toggle'
-        gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:\${KB_PATH} binding '<Control><Alt>c'
-    " >/dev/null 2>&1 || true
+shell_settings = Gio.Settings.new('org.gnome.shell')
+shell_settings.set_boolean('disable-user-extensions', False)
+exts = list(shell_settings.get_strv('enabled-extensions'))
+if '${EXT_UUID}' not in exts:
+    exts.append('${EXT_UUID}')
+    shell_settings.set_strv('enabled-extensions', exts)
+
+mk = Gio.Settings.new('org.gnome.settings-daemon.plugins.media-keys')
+kb_path = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/coffee-ai/'
+kbs = list(mk.get_strv('custom-keybindings'))
+if kb_path not in kbs:
+    kbs.append(kb_path)
+    mk.set_strv('custom-keybindings', kbs)
+
+kb = Gio.Settings.new_with_path('org.gnome.settings-daemon.plugins.media-keys.custom-keybinding', kb_path)
+kb.set_string('name', 'Coffee AI')
+kb.set_string('command', '/usr/bin/mini-ai-panel --toggle')
+kb.set_string('binding', '<Control><Alt>c')
+Gio.Settings.sync()
+PYEOF
+" >/dev/null 2>&1 || true
 fi
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN/postinst"

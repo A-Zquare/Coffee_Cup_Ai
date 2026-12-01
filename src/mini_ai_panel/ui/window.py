@@ -879,6 +879,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.destroy()
         app = self.get_application()
         if app is not None:
+            app.release()
             app.quit()
 
     def _refresh_memories_ui(self) -> None:
