@@ -285,11 +285,15 @@ class AssistantApplication(Adw.Application):
         if self._window is None or self._vm is None:
             return
         if command == "toggle":
-            if self._window.is_visible() and self._window.is_active():
+            if self._window.is_visible():
                 self._window.set_visible(False)
                 self._trim_memory()
             else:
                 self._window.present()
+        elif command == "hide":
+            if self._window.is_visible():
+                self._window.set_visible(False)
+                self._trim_memory()
         elif command == "new_conversation":
             self._vm.start_new_conversation()
             self._window.present()

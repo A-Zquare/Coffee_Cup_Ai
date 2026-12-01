@@ -35,23 +35,20 @@ const AssistantPanelButton = GObject.registerClass(
         }
 
         _buildRightClickMenu() {
-            const openItem = new PopupMenu.PopupMenuItem('Open Assistant');
-            openItem.connect('activate', () => {
-                this._extension.triggerAssistant('toggle');
-            });
-            this.menu.addMenuItem(openItem);
-
-            const newItem = new PopupMenu.PopupMenuItem('New Conversation');
-            newItem.connect('activate', () => {
-                this._extension.triggerAssistant('new_conversation');
-            });
-            this.menu.addMenuItem(newItem);
-
-            const quitItem = new PopupMenu.PopupMenuItem('Quit Assistant');
-            quitItem.connect('activate', () => {
-                this._extension.sendIfRunning('quit');
-            });
-            this.menu.addMenuItem(quitItem);
+            for (const [label, cmd, liveOnly] of [
+                ['Open Assistant', 'toggle', false],
+                ['New Conversation', 'new_conversation', false],
+                ['Quit Assistant', 'quit', true],
+            ]) {
+                const item = new PopupMenu.PopupMenuItem(label);
+                item.connect('activate', () => {
+                    if (liveOnly)
+                        this._extension.sendIfRunning(cmd);
+                    else
+                        this._extension.triggerAssistant(cmd);
+                });
+                this.menu.addMenuItem(item);
+            }
         }
 
         vfunc_event(event) {
@@ -92,6 +89,17 @@ export default class MiniAIPanelExtension extends Extension {
         this._focusWindowId = global.display.connect('notify::focus-window', () => {
             this._anchorIfAssistant(global.display.focus_window);
         });
+        this._panelMenuSignals = [];
+        for (const key of ['quickSettings', 'aggregateMenu', 'dateMenu']) {
+            const menu = Main.panel.statusArea[key]?.menu;
+            if (menu) {
+                const id = menu.connect('open-state-changed', (_m, open) => {
+                    if (open)
+                        this.sendIfRunning('hide');
+                });
+                this._panelMenuSignals.push([menu, id]);
+            }
+        }
     }
 
     _anchorIfAssistant(win) {
@@ -111,8 +119,8 @@ export default class MiniAIPanelExtension extends Extension {
             if (rect.width > 520)
                 return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
-            const x = monitor.x + monitor.width - rect.width - 8;
-            const y = monitor.y + panelHeight + 6;
+            const x = monitor.x + monitor.width - rect.width - 4;
+            const y = monitor.y + panelHeight + 4;
             win.move_frame(false, x, y);
             win.make_above();
             return GLib.SOURCE_REMOVE;
@@ -141,39 +149,28 @@ export default class MiniAIPanelExtension extends Extension {
             global.display.disconnect(this._focusWindowId);
             this._focusWindowId = 0;
         }
+        if (this._panelMenuSignals) {
+            for (const [menu, id] of this._panelMenuSignals)
+                menu.disconnect(id);
+            this._panelMenuSignals = [];
+        }
         if (this._indicator) {
             this._indicator.destroy();
             this._indicator = null;
         }
     }
 
-    _runtimeFile(name) {
-        return GLib.build_filenamev([GLib.get_user_runtime_dir(), name]);
-    }
-
-    _isAssistantRunning() {
-        return (
-            GLib.file_test(this._runtimeFile(SOCKET_NAME), GLib.FileTest.EXISTS) ||
-            GLib.file_test(this._runtimeFile(LOCK_NAME), GLib.FileTest.EXISTS)
-        );
-    }
-
     sendIfRunning(command) {
-        if (!this._isAssistantRunning())
-            return false;
-        const sockPath = this._runtimeFile(SOCKET_NAME);
+        const sockPath = GLib.build_filenamev([GLib.get_user_runtime_dir(), SOCKET_NAME]);
         if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS))
             return false;
         try {
-            const address = Gio.UnixSocketAddress.new(sockPath);
-            const client = new Gio.SocketClient();
-            const conn = client.connect(address, null);
-            const out = conn.get_output_stream();
-            out.write_all(`${JSON.stringify({type: command})}\n`, null);
+            const conn = new Gio.SocketClient().connect(Gio.UnixSocketAddress.new(sockPath), null);
+            conn.get_output_stream().write_all(`${JSON.stringify({type: command})}\n`, null);
             conn.close(null);
             return true;
         } catch (err) {
-            console.error(`Mini AI IPC send failed: ${err}`);
+            console.error(`Coffee AI IPC send failed: ${err}`);
             return false;
         }
     }
@@ -187,12 +184,11 @@ export default class MiniAIPanelExtension extends Extension {
                 appInfo.launch([], null);
                 return;
             }
-            const binPath =
-                GLib.find_program_in_path('coffe-cup-ai') ||
+            const binPath = GLib.find_program_in_path('coffe-cup-ai') ||
                 GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
             Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
         } catch (err) {
-            console.error(`Mini AI launch failed: ${err}`);
+            console.error(`Coffee AI launch failed: ${err}`);
         }
     }
 }

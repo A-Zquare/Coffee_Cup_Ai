@@ -93,6 +93,17 @@ class MiniAIPanelLegacyExtension {
         this._focusWindowId = global.display.connect('notify::focus-window', () => {
             this._anchorIfAssistant(global.display.focus_window);
         });
+        this._panelMenuSignals = [];
+        for (const key of ['quickSettings', 'aggregateMenu', 'dateMenu']) {
+            const entry = Main.panel.statusArea[key];
+            if (entry && entry.menu) {
+                const id = entry.menu.connect('open-state-changed', (_m, open) => {
+                    if (open)
+                        this.sendIfRunning('hide');
+                });
+                this._panelMenuSignals.push([entry.menu, id]);
+            }
+        }
     }
 
     _anchorIfAssistant(win) {
@@ -112,8 +123,8 @@ class MiniAIPanelLegacyExtension {
             if (rect.width > 520)
                 return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
-            const x = monitor.x + monitor.width - rect.width - 8;
-            const y = monitor.y + panelHeight + 6;
+            const x = monitor.x + monitor.width - rect.width - 4;
+            const y = monitor.y + panelHeight + 4;
             win.move_frame(false, x, y);
             win.make_above();
             return GLib.SOURCE_REMOVE;
@@ -144,6 +155,11 @@ class MiniAIPanelLegacyExtension {
         if (this._focusWindowId) {
             global.display.disconnect(this._focusWindowId);
             this._focusWindowId = 0;
+        }
+        if (this._panelMenuSignals) {
+            for (const [menu, id] of this._panelMenuSignals)
+                menu.disconnect(id);
+            this._panelMenuSignals = [];
         }
         if (this._indicator) {
             this._indicator.destroy();
