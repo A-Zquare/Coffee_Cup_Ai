@@ -14,24 +14,24 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib  # noqa: E402
 
-from mini_ai_panel.application.optimistic import OptimisticStateCoordinator  # noqa: E402
-from mini_ai_panel.domain.models import (  # noqa: E402
+from coffee-ai-panel.application.optimistic import OptimisticStateCoordinator  # noqa: E402
+from coffee-ai-panel.domain.models import (  # noqa: E402
     Conversation,
     ConversationBucket,
     Message,
     MessageRole,
     SearchHit,
 )
-from mini_ai_panel.infrastructure.db import (  # noqa: E402
+from coffee-ai-panel.infrastructure.db import (  # noqa: E402
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,
     SQLiteMessageRepository,
 )
-from mini_ai_panel.ui.app import AssistantApplication  # noqa: E402
-from mini_ai_panel.ui.async_bridge import AsyncioGtkBridge  # noqa: E402
-from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
-from mini_ai_panel.ui.window import AssistantWindow  # noqa: E402
+from coffee-ai-panel.ui.app import AssistantApplication  # noqa: E402
+from coffee-ai-panel.ui.async_bridge import AsyncioGtkBridge  # noqa: E402
+from coffee-ai-panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
+from coffee-ai-panel.ui.window import AssistantWindow  # noqa: E402
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 

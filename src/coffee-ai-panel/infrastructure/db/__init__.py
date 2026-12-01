@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from mini_ai_panel.infrastructure.db.connection import SQLiteConnectionManager
-from mini_ai_panel.infrastructure.db.migrator import MigrationRunner
-from mini_ai_panel.infrastructure.db.repositories import (
+from coffee-ai-panel.infrastructure.db.connection import SQLiteConnectionManager
+from coffee-ai-panel.infrastructure.db.migrator import MigrationRunner
+from coffee-ai-panel.infrastructure.db.repositories import (
     SQLiteConversationRepository,
     SQLiteMemoryRepository,
     SQLiteMessageRepository,

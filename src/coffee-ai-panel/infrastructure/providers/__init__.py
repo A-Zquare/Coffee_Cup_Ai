@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mini_ai_panel.infrastructure.providers.adapters import (
+from coffee-ai-panel.infrastructure.providers.adapters import (
     GeminiProvider,
     GroqProvider,
     NvidiaNimProvider,

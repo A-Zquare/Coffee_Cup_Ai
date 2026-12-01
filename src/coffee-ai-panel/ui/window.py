@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from mini_ai_panel.domain.models import (  # noqa: E402
+from coffee-ai-panel.domain.models import (  # noqa: E402
     PROVIDER_CATALOG,
     Conversation,
     ConversationBucket,
@@ -22,8 +22,8 @@ from mini_ai_panel.domain.models import (  # noqa: E402
     SearchHit,
     get_provider_preset,
 )
-from mini_ai_panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
-from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
+from coffee-ai-panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
+from coffee-ai-panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 
 _ = gettext.gettext
 _CSS_LOADED = False
@@ -289,10 +289,11 @@ class AssistantWindow(Adw.ApplicationWindow):
         if not self._is_popout:
             return
         surface = self.get_surface()
-        device = gesture.get_current_event_device()
-        event = gesture.get_current_event()
-        if surface is not None and device is not None and event is not None:
-            surface.begin_move(device, gesture.get_current_button(), x, y, event.get_time())
+        display = Gdk.Display.get_default()
+        seat = display.get_default_seat() if display is not None else None
+        device = seat.get_pointer() if seat is not None else None
+        if surface is not None and device is not None:
+            surface.begin_move(device, gesture.get_current_button(), x, y, Gdk.CURRENT_TIME)
 
     def _on_popout_clicked(self, _btn: Gtk.Button) -> None:
         self._is_popout = not self._is_popout

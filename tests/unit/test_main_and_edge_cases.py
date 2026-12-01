@@ -17,25 +17,25 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gdk, GLib  # noqa: E402
 
-import mini_ai_panel.main as main_mod  # noqa: E402
-from mini_ai_panel.application.memory import MemoryService  # noqa: E402
-from mini_ai_panel.application.optimistic import (  # noqa: E402
+import coffee-ai-panel.main as main_mod  # noqa: E402
+from coffee-ai-panel.application.memory import MemoryService  # noqa: E402
+from coffee-ai-panel.application.optimistic import (  # noqa: E402
     OptimisticStateCoordinator,
     estimate_tokens,
 )
-from mini_ai_panel.domain.exceptions import (  # noqa: E402
+from coffee-ai-panel.domain.exceptions import (  # noqa: E402
     IPCError,
     MigrationError,
     OptimisticRollbackError,
     PersistenceError,
 )
-from mini_ai_panel.domain.models import (  # noqa: E402
+from coffee-ai-panel.domain.models import (  # noqa: E402
     Conversation,
     LongTermMemory,
     MessageRole,
     TokenBudget,
 )
-from mini_ai_panel.infrastructure.db import (  # noqa: E402
+from coffee-ai-panel.infrastructure.db import (  # noqa: E402
     MigrationRunner,
     SQLiteConnectionManager,
     SQLiteConversationRepository,
@@ -44,8 +44,8 @@ from mini_ai_panel.infrastructure.db import (  # noqa: E402
     SQLiteSearchRepository,
     SQLiteSummaryRepository,
 )
-from mini_ai_panel.infrastructure.ipc import IPCServer, send_ipc_command  # noqa: E402
-from mini_ai_panel.ui.app import AssistantApplication  # noqa: E402
+from coffee-ai-panel.infrastructure.ipc import IPCServer, send_ipc_command  # noqa: E402
+from coffee-ai-panel.ui.app import AssistantApplication  # noqa: E402
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 

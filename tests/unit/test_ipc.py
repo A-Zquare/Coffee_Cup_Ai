@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from mini_ai_panel.domain.exceptions import IPCError
-from mini_ai_panel.infrastructure.ipc import IPCServer, send_ipc_command
+from coffee-ai-panel.domain.exceptions import IPCError
+from coffee-ai-panel.infrastructure.ipc import IPCServer, send_ipc_command
 
 
 async def test_ipc_server_accepts_commands_and_cleans_up(tmp_path: Path) -> None:

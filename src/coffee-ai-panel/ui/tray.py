@@ -49,6 +49,11 @@ _MENU_XML = """
       <arg name="revision" type="u" direction="out"/>
       <arg name="layout" type="(ia{sv}av)" direction="out"/>
     </method>
+    <method name="GetGroupProperties">
+      <arg name="ids" type="ai" direction="in"/>
+      <arg name="propertyNames" type="as" direction="in"/>
+      <arg name="properties" type="a(ia{sv})" direction="out"/>
+    </method>
     <method name="Event">
       <arg name="id" type="i" direction="in"/>
       <arg name="eventId" type="s" direction="in"/>
@@ -302,6 +307,24 @@ class StatusNotifierTray:
             ]
             root = (0, {"children-display": GLib.Variant("s", "submenu")}, children)
             invocation.return_value(GLib.Variant("(u(ia{sv}av))", (1, root)))
+            return
+
+        if method == "GetGroupProperties":
+            ids, _prop_names = params.unpack()
+            res = []
+            for item_id, label, _cmd in _MENU_ITEMS:
+                if not ids or item_id in ids:
+                    res.append(
+                        (
+                            item_id,
+                            {
+                                "label": GLib.Variant("s", label),
+                                "enabled": GLib.Variant("b", True),
+                                "visible": GLib.Variant("b", True),
+                            },
+                        )
+                    )
+            invocation.return_value(GLib.Variant("(a(ia{sv}))", (res,)))
             return
 
         if method == "Event":

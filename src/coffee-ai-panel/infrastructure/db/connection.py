@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from mini_ai_panel.domain.exceptions import PersistenceError
+from coffee-ai-panel.domain.exceptions import PersistenceError
 
 
 class SQLiteConnectionManager:

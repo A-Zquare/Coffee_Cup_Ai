@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from mini_ai_panel.domain.exceptions import SecretNotFoundError
-from mini_ai_panel.infrastructure.secrets.store import (
+from coffee-ai-panel.domain.exceptions import SecretNotFoundError
+from coffee-ai-panel.infrastructure.secrets.store import (
     COLLECTION_NAME,
     SecretServiceStore,
     clear_redacted_secrets,

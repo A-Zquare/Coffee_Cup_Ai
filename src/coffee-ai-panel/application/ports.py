@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Protocol
 
-from mini_ai_panel.domain.models import (
+from coffee-ai-panel.domain.models import (
     Conversation,
     ConversationSummary,
     LongTermMemory,

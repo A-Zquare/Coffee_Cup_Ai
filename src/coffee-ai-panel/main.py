@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     _sanitize_snap_gtk_env()
     raw_args = list(sys.argv if argv is None else argv)
     if "--toggle" in raw_args:
-        from mini_ai_panel.infrastructure.ipc import send_ipc_command
+        from coffee-ai-panel.infrastructure.ipc import send_ipc_command
 
         try:
             send_ipc_command("toggle")
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
 
-    from mini_ai_panel.ui.app import AssistantApplication
+    from coffee-ai-panel.ui.app import AssistantApplication
 
     start_hidden = "--hidden" in raw_args or "--background" in raw_args
     gtk_args = [arg for arg in raw_args if arg not in ("--hidden", "--background", "--toggle")]
