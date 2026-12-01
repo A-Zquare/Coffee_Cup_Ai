@@ -230,6 +230,11 @@ class AssistantWindow(Adw.ApplicationWindow):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         header.add_css_class("mini-ai-header")
 
+        drag_click = Gtk.GestureClick()
+        drag_click.set_button(1)
+        drag_click.connect("pressed", self._on_header_pressed)
+        header.add_controller(drag_click)
+
         self.coffee_pet = CoffeePetWidget(on_pet=self._on_pet_coffee)
 
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -278,18 +283,29 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         root.append(header)
 
+    def _on_header_pressed(
+        self, gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
+    ) -> None:
+        if not self._is_popout:
+            return
+        surface = self.get_surface()
+        device = gesture.get_current_event_device()
+        event = gesture.get_current_event()
+        if surface is not None and device is not None and event is not None:
+            surface.begin_move(device, gesture.get_current_button(), x, y, event.get_time())
+
     def _on_popout_clicked(self, _btn: Gtk.Button) -> None:
         self._is_popout = not self._is_popout
         if self._is_popout:
-            self.set_decorated(True)
             self.set_resizable(True)
+            self.set_decorated(True)
             self.set_default_size(680, 720)
             self.popout_button.set_icon_name("view-restore-symbolic")
             self.popout_button.set_tooltip_text(_("Pin back to top-right popup"))
         else:
+            self.set_default_size(420, 640)
             self.set_decorated(False)
             self.set_resizable(False)
-            self.set_default_size(420, 640)
             self.popout_button.set_icon_name("window-new-symbolic")
             self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
 
@@ -310,9 +326,9 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.recent_button.set_tooltip_text(_("Show recent conversations"))
         self.recent_button.connect("clicked", self._on_recent_clicked)
 
-        self.old_button = Gtk.Button(label=_("Old"))
+        self.old_button = Gtk.Button(label=_("Chats"))
         self.old_button.add_css_class("mini-ai-tab-button")
-        self.old_button.set_tooltip_text(_("Show older conversations"))
+        self.old_button.set_tooltip_text(_("Show all chat history"))
         self.old_button.connect("clicked", self._on_old_clicked)
 
         spacer = Gtk.Box()
@@ -1080,7 +1096,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._populate_conv_list(
             self.old_list["list"],
             self._vm.old_conversations,
-            _("No older conversations"),
+            _("No chats yet"),
             has_more=self._vm.has_more_old,
             on_more=self._vm.load_more_old,
         )

@@ -314,13 +314,11 @@ class AssistantViewModel(GObject.Object):
         limit = self._old_limit + 1
 
         def _fetch() -> None:
-            overflow_recent = self._conv_svc.list_recent(
-                limit=RECENT_MAX_ITEMS + limit, offset=0
-            )[RECENT_MAX_ITEMS:]
+            all_recent = self._conv_svc.list_recent(limit=limit, offset=0)
             archived_or_old = self._conv_svc.list_old(limit=limit, offset=0)
             seen: set[int] = set()
             merged: list[Conversation] = []
-            for conv in (*overflow_recent, *archived_or_old):
+            for conv in (*all_recent, *archived_or_old):
                 if conv.id not in seen:
                     seen.add(conv.id)
                     merged.append(conv)

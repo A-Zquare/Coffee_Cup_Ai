@@ -92,7 +92,10 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 
 if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
+    USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
+    BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
     su - "\$SUDO_USER" -c "
+        export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'
         gsettings set org.gnome.shell disable-user-extensions false
         EXTS=\$(gsettings get org.gnome.shell enabled-extensions)
         if ! echo \"\$EXTS\" | grep -q '${EXT_UUID}'; then
@@ -105,13 +108,16 @@ if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
         fi
     " >/dev/null 2>&1 || true
     if command -v gnome-extensions >/dev/null 2>&1; then
-        su - "\$SUDO_USER" -c "gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
+        su - "\$SUDO_USER" -c "export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'; gnome-extensions enable ${EXT_UUID}" >/dev/null 2>&1 || true
     fi
 fi
 
 if [ -n "\${SUDO_USER:-}" ] && command -v gsettings >/dev/null 2>&1; then
+    USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
+    BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
     KB_PATH="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/coffee-ai/"
     su - "\$SUDO_USER" -c "
+        export DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}'
         CUR=\$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings)
         if ! echo \"\$CUR\" | grep -q 'coffee-ai'; then
             if [ \"\$CUR\" = '@as []' ] || [ \"\$CUR\" = '[]' ]; then

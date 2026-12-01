@@ -143,7 +143,7 @@ def test_viewmodel_buttons_search_shortcuts_and_malicious_text() -> None:
         assert win.get_default_size() == (420, 640)
         assert win.new_button.get_label() == "New"
         assert win.recent_button.get_label() == "Recent"
-        assert win.old_button.get_label() == "Old"
+        assert win.old_button.get_label() == "Chats"
         assert win.search_button.get_label() == "Search"
 
         # Clicking Recent drops open Recent list, clicking again closes it
@@ -160,7 +160,7 @@ def test_viewmodel_buttons_search_shortcuts_and_malicious_text() -> None:
         _flush_gtk()
         assert vm.props.dropdown_open is True
         assert vm.props.active_tab == ConversationBucket.OLD.value
-        assert len(vm.old_conversations) == 1
+        assert len(vm.old_conversations) == 2
         win.old_button.emit("clicked")
         assert vm.props.dropdown_open is False
 
