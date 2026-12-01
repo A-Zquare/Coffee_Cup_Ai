@@ -91,6 +91,12 @@ class ConversationService:
         """Optimistically delete a conversation."""
         return self._optimistic.delete_conversation_optimistic(conversation_id)
 
+    def rename_conversation(self, conversation_id: int, title: str) -> None:
+        """Persist a renamed conversation title."""
+        clean = title.strip()
+        if clean:
+            self._repo.rename(conversation_id, clean)
+
 
 class SearchService:
     """Async FTS5 search wrapper for the Search panel."""

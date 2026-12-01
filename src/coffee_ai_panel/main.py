@@ -43,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
 
+    from gi.repository import GLib
+    GLib.set_prgname("io.github.coffe-cup-ai")
     from coffee_ai_panel.ui.app import AssistantApplication
 
     start_hidden = "--hidden" in raw_args or "--background" in raw_args

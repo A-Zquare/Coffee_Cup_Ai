@@ -87,7 +87,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
         lbl.set_wrap(True)
         lbl.set_wrap_mode(2)
         lbl.set_selectable(True)
-        lbl.set_max_width_chars(44)
+        lbl.set_max_width_chars(52)
         lbl.set_markup(_to_safe_pango(chunk))
         container.append(lbl)
 
@@ -106,7 +106,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
             code_lbl.set_wrap(True)
             code_lbl.set_wrap_mode(2)
             code_lbl.set_selectable(True)
-            code_lbl.set_max_width_chars(44)
+            code_lbl.set_max_width_chars(52)
             code_lbl.add_css_class("mini-ai-code-block")
             container.append(code_lbl)
             continue
@@ -194,8 +194,8 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._active_stream_chunks: list[str] = []
         self._transcript_entries: list[str] = []
 
-        self.set_default_size(420, 640)
-        self.set_size_request(360, 480)
+        self.set_default_size(480, 660)
+        self.set_size_request(400, 500)
         self.set_decorated(False)
         self.set_resizable(False)
         self.add_css_class("coffe-cup-ai-window")
@@ -305,7 +305,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.popout_button.set_icon_name("view-restore-symbolic")
             self.popout_button.set_tooltip_text(_("Pin back to top-right popup"))
         else:
-            self.set_default_size(420, 640)
+            self.set_default_size(480, 660)
             self.set_decorated(False)
             self.set_resizable(False)
             self.popout_button.set_icon_name("window-new-symbolic")
@@ -1022,7 +1022,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         body_lbl.set_wrap(True)
         body_lbl.set_wrap_mode(2)  # PANGO_WRAP_WORD_CHAR
         body_lbl.set_selectable(True)
-        body_lbl.set_max_width_chars(44)
+        body_lbl.set_max_width_chars(52)
         setattr(bubble, "_coffee_raw_text", content)
 
         if not is_user:
@@ -1139,6 +1139,13 @@ class AssistantWindow(Adw.ApplicationWindow):
                 "clicked",
                 lambda _b, cid=conv.id, t=conv.title: self._vm.select_conversation(cid, t),
             )
+            rename_btn = Gtk.Button(icon_name="document-edit-symbolic")
+            rename_btn.add_css_class("flat")
+            rename_btn.set_tooltip_text(_("Rename conversation"))
+            rename_btn.connect(
+                "clicked",
+                lambda _b, cid=conv.id, t=conv.title: self._open_rename_dialog(cid, t),
+            )
             del_btn = Gtk.Button(icon_name="user-trash-symbolic")
             del_btn.add_css_class("flat")
             del_btn.set_tooltip_text(_("Delete conversation"))
@@ -1147,6 +1154,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 lambda _b, cid=conv.id: self._vm.delete_conversation(cid),
             )
             row.append(btn)
+            row.append(rename_btn)
             row.append(del_btn)
             listbox.append(row)
 
@@ -1155,6 +1163,46 @@ class AssistantWindow(Adw.ApplicationWindow):
             more_btn.add_css_class("flat")
             more_btn.connect("clicked", lambda _b: on_more())
             listbox.append(more_btn)
+
+    def _open_rename_dialog(self, conversation_id: int, current_title: str) -> None:
+        dialog = Adw.Window(title=_("Rename Chat"), transient_for=self, modal=True)
+        dialog.set_default_size(340, 140)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(14)
+        box.set_margin_bottom(14)
+        box.set_margin_start(14)
+        box.set_margin_end(14)
+        dialog.set_content(box)
+
+        title_lbl = Gtk.Label(label=_("Rename Chat"), xalign=0)
+        title_lbl.add_css_class("mini-ai-title")
+
+        entry = Gtk.Entry()
+        entry.set_text(current_title)
+        entry.set_hexpand(True)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_halign(Gtk.Align.END)
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _b: dialog.close())
+        save_btn = Gtk.Button(label=_("Save"))
+        save_btn.add_css_class("suggested-action")
+
+        def _commit(_w: object = None) -> None:
+            new_title = entry.get_text().strip()
+            if new_title:
+                self._vm.rename_conversation(conversation_id, new_title)
+            dialog.close()
+
+        save_btn.connect("clicked", _commit)
+        entry.connect("activate", _commit)
+        btn_row.append(cancel_btn)
+        btn_row.append(save_btn)
+
+        for w in (title_lbl, entry, btn_row):
+            box.append(w)
+        dialog.present()
+        entry.grab_focus()
 
     def _populate_search_list(self, listbox: Gtk.ListBox, hits: list[SearchHit]) -> None:
         self._clear_listbox(listbox)

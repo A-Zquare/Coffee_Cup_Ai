@@ -178,6 +178,20 @@ class AssistantViewModel(GObject.Object):
 
         self._bridge.submit(_del())
 
+    def rename_conversation(self, conversation_id: int, new_title: str) -> None:
+        """Rename a conversation and refresh Recent/Chats lists."""
+        clean = new_title.strip()
+        if not clean or conversation_id <= 0:
+            return
+        if int(self.props.active_conversation_id) == conversation_id:
+            self.props.active_conversation_title = clean
+
+        def _ren() -> None:
+            self._conv_svc.rename_conversation(conversation_id, clean)
+            self._bridge.run_on_main(self._refresh_after_delete)
+
+        self._bridge.submit(self._run_sync(_ren))
+
     def run_search(self, query: str) -> None:
         """Run async FTS5 search from the Search panel."""
         self.props.search_query = query

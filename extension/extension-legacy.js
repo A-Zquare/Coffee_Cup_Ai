@@ -100,13 +100,15 @@ class MiniAIPanelLegacyExtension {
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
-        if (!wmClass.includes('coffe-cup-ai') && !title.includes('coffee'))
+        if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('coffee') && !title.includes('coffee'))
             return;
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        const place = () => {
             const monitor = Main.layoutManager.primaryMonitor;
             if (!monitor)
                 return GLib.SOURCE_REMOVE;
             const rect = win.get_frame_rect();
+            if (rect.width <= 0)
+                return GLib.SOURCE_CONTINUE;
             if (rect.width > 460)
                 return GLib.SOURCE_REMOVE;
             const panelHeight = Main.panel.height || 28;
@@ -115,7 +117,9 @@ class MiniAIPanelLegacyExtension {
             win.move_frame(false, x, y);
             win.make_above();
             return GLib.SOURCE_REMOVE;
-        });
+        };
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, place);
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, place);
     }
 
     _rightBoxPosition() {
