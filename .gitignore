@@ -1,0 +1,45 @@
+# Secrets & sensitive files (secrets-security-engineering)
+.env
+.env.*
+*.env
+*.key
+*.pem
+*.enc
+*secret*
+*secrets*
+*credentials*
+*apikey*
+!.agents/skills/secrets-security-engineering/
+!src/mini_ai_panel/infrastructure/secrets/
+!docs/decisions/ADR-0005-secret-storage.md
+!tests/**/test_secrets*.py
+
+# Local runtime / user data / logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+settings.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage/
+htmlcov/
+
+# JS / GNOME Extension / Flatpak
+node_modules/
+.flatpak-builder/
+build-dir/
+repo/
+*.flatpak
+.cache/

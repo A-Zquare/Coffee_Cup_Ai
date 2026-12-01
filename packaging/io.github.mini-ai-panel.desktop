@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mini AI Assistant
+Comment=Compact GNOME top-panel AI assistant with SQLite memory and FTS5 search
+Exec=mini-ai-panel
+Icon=io.github.mini-ai-panel
+Terminal=false
+Categories=Utility;GTK;
+Keywords=assistant;ai;gnome;search;
+StartupNotify=true
+StartupWMClass=io.github.mini-ai-panel

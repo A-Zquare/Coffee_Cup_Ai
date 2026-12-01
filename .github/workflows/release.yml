@@ -1,0 +1,24 @@
+name: Release Flatpak
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  build-flatpak-bundle:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub/flatpak-builder-lint:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Flatpak bundle
+        run: |
+          flatpak-builder --force-clean --repo=repo build-dir packaging/flatpak/io.github.mini-ai-panel.yml
+          flatpak build-bundle repo "mini-ai-panel-${{ github.ref_name }}.flatpak" io.github.mini-ai-panel
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-ai-panel-flatpak
+          path: "*.flatpak"

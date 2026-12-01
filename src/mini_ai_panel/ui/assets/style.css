@@ -1,0 +1,59 @@
+/* Single stylesheet for Mini AI in Panel (GTK4 / Libadwaita) */
+
+.mini-ai-panel-window {
+    background-color: @window_bg_color;
+}
+
+.mini-ai-action-bar {
+    padding: 8px 10px;
+    border-bottom: 1px solid alpha(@borders, 0.55);
+    background-color: alpha(@headerbar_bg_color, 0.6);
+}
+
+.mini-ai-tab-button {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-weight: 500;
+}
+
+.mini-ai-tab-button.active-tab {
+    background-color: alpha(@accent_bg_color, 0.22);
+    color: @accent_color;
+    font-weight: 600;
+}
+
+.mini-ai-dropdown-panel {
+    background-color: @view_bg_color;
+    border-bottom: 1px solid alpha(@borders, 0.65);
+    padding: 10px 12px;
+}
+
+.mini-ai-chat-view {
+    padding: 14px 16px;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.mini-ai-composer {
+    padding: 10px 12px;
+    border-top: 1px solid alpha(@borders, 0.55);
+    background-color: alpha(@headerbar_bg_color, 0.55);
+}
+
+.mini-ai-row-subtitle {
+    opacity: 0.74;
+    font-size: 11.5px;
+}
+
+.mini-ai-settings-card {
+    background-color: @card_bg_color;
+    border: 1px solid alpha(@borders, 0.55);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.mini-ai-security-note {
+    color: @success_color;
+    font-size: 11.5px;
+    font-weight: 500;
+}
