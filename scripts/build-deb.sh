@@ -10,7 +10,7 @@ ARCH="all"
 STAGE_DIR="$REPO_DIR/build/deb-stage"
 DIST_DIR="$REPO_DIR/dist"
 DEB_FILE="$DIST_DIR/${PKG_NAME}_${VERSION}_${ARCH}.deb"
-EXT_UUID="mini-ai-panel@io.github.mini-ai-panel"
+EXT_UUID="coffe-cup-ai@io.github.coffe-cup-ai"
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$DIST_DIR"
@@ -34,17 +34,17 @@ cp "$REPO_DIR/extension/extension.js" "$STAGE_DIR/usr/share/coffee-ai-panel/exte
 cp "$REPO_DIR/extension/extension-legacy.js" "$STAGE_DIR/usr/share/coffee-ai-panel/extension/extension-legacy.js"
 
 # 3. Executable launcher
-cat > "$STAGE_DIR/usr/bin/mini-ai-panel" <<'EOF'
+cat > "$STAGE_DIR/usr/bin/coffe-cup-ai" <<'EOF'
 #!/usr/bin/env bash
 exec /usr/bin/python3 -m mini_ai_panel.main "$@"
 EOF
-chmod 0755 "$STAGE_DIR/usr/bin/mini-ai-panel"
+chmod 0755 "$STAGE_DIR/usr/bin/coffe-cup-ai"
 
 # 4. Desktop entries & icon
-cp "$REPO_DIR/packaging/io.github.mini-ai-panel.desktop" "$STAGE_DIR/usr/share/applications/io.github.mini-ai-panel.desktop"
-sed 's|^Exec=mini-ai-panel$|Exec=/usr/bin/mini-ai-panel --hidden|' \
-    "$REPO_DIR/packaging/io.github.mini-ai-panel.desktop" > "$STAGE_DIR/etc/xdg/autostart/io.github.mini-ai-panel.desktop"
-cp "$REPO_DIR/packaging/io.github.mini-ai-panel.svg" "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps/io.github.mini-ai-panel.svg"
+cp "$REPO_DIR/packaging/io.github.coffe-cup-ai.desktop" "$STAGE_DIR/usr/share/applications/io.github.coffe-cup-ai.desktop"
+sed 's|^Exec=coffe-cup-ai$|Exec=/usr/bin/coffe-cup-ai --hidden|' \
+    "$REPO_DIR/packaging/io.github.coffe-cup-ai.desktop" > "$STAGE_DIR/etc/xdg/autostart/io.github.coffe-cup-ai.desktop"
+cp "$REPO_DIR/packaging/io.github.coffe-cup-ai.svg" "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps/io.github.coffe-cup-ai.svg"
 
 # 5. DEBIAN/control
 cat > "$STAGE_DIR/DEBIAN/control" <<EOF
@@ -113,7 +113,7 @@ if kb_path not in kbs:
 
 kb = Gio.Settings.new_with_path('org.gnome.settings-daemon.plugins.media-keys.custom-keybinding', kb_path)
 kb.set_string('name', 'Coffee AI')
-kb.set_string('command', '/usr/bin/mini-ai-panel --toggle')
+kb.set_string('command', '/usr/bin/coffe-cup-ai --toggle')
 kb.set_string('binding', '<Control><Alt>c')
 Gio.Settings.sync()
 PYEOF

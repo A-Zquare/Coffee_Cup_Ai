@@ -3,7 +3,7 @@ requires = ["hatchling>=1.21.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mini-ai-panel"
+name = "coffe-cup-ai"
 dynamic = ["version"]
 description = "GNOME Shell AI panel extension with Python GTK4/Libadwaita assistant"
 readme = "README.md"
@@ -25,7 +25,7 @@ dev = [
 ]
 
 [project.scripts]
-mini-ai-panel = "mini_ai_panel.main:main"
+coffe-cup-ai = "mini_ai_panel.main:main"
 
 [tool.hatch.version]
 path = "src/mini_ai_panel/__init__.py"

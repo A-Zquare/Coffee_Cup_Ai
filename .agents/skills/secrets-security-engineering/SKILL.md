@@ -14,7 +14,7 @@ Protect API keys, enforce least privilege, and keep untrusted model output from 
 ## Mandatory practices
 
 1. Read every API key from Secret Service at runtime. Keys are never written to logs, config files, crash dumps, or the database.
-2. Store secrets under one collection named `mini-ai-panel`. One item per provider with labels `provider:<name>`.
+2. Store secrets under one collection named `coffe-cup-ai`. One item per provider with labels `provider:<name>`.
 3. Redact secrets from any log line with a dedicated filter before the handler runs.
 4. Validate environment variables for local development only. Production reads Secret Service first.
 5. Enforce TLS certificate verification. Never ship `verify=False`.

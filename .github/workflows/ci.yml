@@ -52,5 +52,5 @@ jobs:
           key: flatpak-46-${{ hashFiles('packaging/flatpak/*') }}
       - name: Flatpak-builder smoke check
         run: |
-          flatpak-builder --force-clean --repo=repo build-dir packaging/flatpak/io.github.mini-ai-panel.yml
-          flatpak-builder --run build-dir packaging/flatpak/io.github.mini-ai-panel.yml mini-ai-panel --help || true
+          flatpak-builder --force-clean --repo=repo build-dir packaging/flatpak/io.github.coffe-cup-ai.yml
+          flatpak-builder --run build-dir packaging/flatpak/io.github.coffe-cup-ai.yml coffe-cup-ai --help || true

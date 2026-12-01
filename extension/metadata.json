@@ -1,9 +1,9 @@
 {
-  "uuid": "mini-ai-panel@io.github.mini-ai-panel",
+  "uuid": "coffe-cup-ai@io.github.coffe-cup-ai",
   "name": "Mini AI in Panel",
   "description": "Top-navbar popup icon for the Mini AI Assistant panel (New, Recent, Old, Search).",
   "version": 1,
   "shell-version": ["42", "43", "44", "45", "46", "47"],
   "session-modes": ["user"],
-  "url": "https://github.com/mini-ai-panel/mini-ai-panel"
+  "url": "https://github.com/coffe-cup-ai/coffe-cup-ai"
 }

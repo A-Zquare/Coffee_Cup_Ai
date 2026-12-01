@@ -22,7 +22,7 @@ Then activate the top-bar icon:
 - **X11**: press `Alt+F2`, type `r`, and press `Enter`.
 - **Wayland**: log out and log back in once.
 
-Or launch anytime from the App Grid (**Mini AI Assistant**) or terminal (`mini-ai-panel`).
+Or launch anytime from the App Grid (**Mini AI Assistant**) or terminal (`coffe-cup-ai`).
 
 ## Supported Providers
 

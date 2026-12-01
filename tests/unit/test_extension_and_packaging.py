@@ -13,7 +13,7 @@ def test_gnome_extension_constraints() -> None:
     ext_path = REPO_ROOT / "extension" / "extension.js"
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    assert meta["uuid"] == "mini-ai-panel@io.github.mini-ai-panel"
+    assert meta["uuid"] == "coffe-cup-ai@io.github.coffe-cup-ai"
     assert meta["session-modes"] == ["user"]
     assert "46" in meta["shell-version"]
 
@@ -27,17 +27,17 @@ def test_gnome_extension_constraints() -> None:
 
 
 def test_desktop_entry_and_flatpak_manifest() -> None:
-    desktop = (REPO_ROOT / "packaging" / "io.github.mini-ai-panel.desktop").read_text(
+    desktop = (REPO_ROOT / "packaging" / "io.github.coffe-cup-ai.desktop").read_text(
         encoding="utf-8"
     )
     assert "Type=Application" in desktop
-    assert "Exec=mini-ai-panel" in desktop
+    assert "Exec=coffe-cup-ai" in desktop
 
-    manifest = (REPO_ROOT / "packaging" / "flatpak" / "io.github.mini-ai-panel.yml").read_text(
+    manifest = (REPO_ROOT / "packaging" / "flatpak" / "io.github.coffe-cup-ai.yml").read_text(
         encoding="utf-8"
     )
-    assert "app-id: io.github.mini-ai-panel" in manifest
+    assert "app-id: io.github.coffe-cup-ai" in manifest
     assert 'runtime-version: "46"' in manifest
     assert "--talk-name=org.freedesktop.secrets" in manifest
-    assert "--own-name=io.github.mini-ai-panel" in manifest
+    assert "--own-name=io.github.coffe-cup-ai" in manifest
     assert "gnome-shell/extensions" not in manifest

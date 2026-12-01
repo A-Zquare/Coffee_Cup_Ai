@@ -3,7 +3,7 @@
 ## Overview
 Build a GNOME Shell top-navbar AI assistant consisting of:
 1. **GNOME Shell Extension** (`extension/extension.js`, ESM JS <200 lines, `session-modes: ["user"]`) adding a single **top-navbar popup icon** with tooltip, left-click toggle/launch/focus of the compact assistant popup panel, and right-click quick actions (`New Conversation`, `Quit Assistant`).
-2. **Python GTK4 / Libadwaita Assistant Panel** (`src/mini_ai_panel/`, App ID `io.github.mini-ai-panel`) opening a compact panel-adjacent dropdown window (`420×640`) when clicking the top-navbar popup icon, featuring:
+2. **Python GTK4 / Libadwaita Assistant Panel** (`src/mini_ai_panel/`, App ID `io.github.coffe-cup-ai`) opening a compact panel-adjacent dropdown window (`420×640`) when clicking the top-navbar popup icon, featuring:
    - Dedicated **`New`**, **`Recent`**, and **`Old`** buttons in the dropdown panel
    - **Search** panel (`Ctrl+K` / `Gtk.SearchEntry` backed by SQLite FTS5)
    - **Optimistic Memory** engine backed by **SQLite (WAL + FTS5)** with immediate optimistic UI/working-memory state, async persistence, conversation summaries, and long-term memory retrieval.
@@ -27,7 +27,7 @@ All components follow the rules in [`.agents/skills/`](../../.agents/skills) and
 ### Top-Navbar Popup Icon & Dropdown Panel UX
 - **Top Navbar Icon (`extension/extension.js`)**:
   - Registers exactly one indicator button in `Main.panel` (right/status box) with an AI popup icon and tooltip.
-  - **Left-click**: probes `$XDG_RUNTIME_DIR/mini-ai-panel.sock` (with PID/lock check). If running, sends `{"type": "toggle"}` (focus/show near top bar, or hide if already focused); if not running, launches `io.github.mini-ai-panel` via registered desktop entry (`Gio.AppInfo` / `Gio.Subprocess`).
+  - **Left-click**: probes `$XDG_RUNTIME_DIR/coffe-cup-ai.sock` (with PID/lock check). If running, sends `{"type": "toggle"}` (focus/show near top bar, or hide if already focused); if not running, launches `io.github.coffe-cup-ai` via registered desktop entry (`Gio.AppInfo` / `Gio.Subprocess`).
   - **Right-click**: opens popup menu with `New Conversation` (`{"type": "new_conversation"}`) and `Quit Assistant` (`{"type": "quit"}`).
   - **Disable**: removes panel button cleanly without terminating a running assistant.
 - **Dropdown Panel (`src/mini_ai_panel/ui/`)**:
@@ -69,7 +69,7 @@ All components follow the rules in [`.agents/skills/`](../../.agents/skills) and
 - Retention policy: `ConversationRepository.prune(max_conversations, max_age_ms)` bounds DB growth with cascade cleanup.
 
 ### Cross-Component IPC Contract
-Unix domain socket at `$XDG_RUNTIME_DIR/mini-ai-panel.sock` (JSON lines, local user-only permissions `0600`):
+Unix domain socket at `$XDG_RUNTIME_DIR/coffe-cup-ai.sock` (JSON lines, local user-only permissions `0600`):
 | Direction | Message | Action |
 |-----------|---------|--------|
 | Extension → Python | `{"type": "toggle"}` | Show/focus popup panel if hidden/unfocused, or hide if active |
@@ -98,12 +98,12 @@ Unix domain socket at `$XDG_RUNTIME_DIR/mini-ai-panel.sock` (JSON lines, local u
 
 ### M2 — Secrets & AI Providers (NIM, Groq, Gemini)
 - Document threat model in `docs/decisions/ADR-0005-secret-storage.md`.
-- Implement `src/mini_ai_panel/infrastructure/secrets/` (`get_secret`, `set_secret` via `secretstorage` collection `mini-ai-panel`, dev env fallback, log-redaction filter).
+- Implement `src/mini_ai_panel/infrastructure/secrets/` (`get_secret`, `set_secret` via `secretstorage` collection `coffe-cup-ai`, dev env fallback, log-redaction filter).
 - Implement `AIProvider` protocol + normalized errors + capabilities + adapters for **NVIDIA NIM**, **Groq**, and **Google Gemini** (`httpx`, TLS `verify=True`, 10s connect / 60s read timeouts, streaming, cancellation).
 - Mocked HTTP & fake-keyring unit tests (streaming, timeouts, rate limits, malformed responses, secret redaction, malicious output treated as text).
 
 ### M3 — Python GTK4 / Libadwaita Dropdown Panel & IPC Server
-- Implement single-instance `Gtk.Application` (`io.github.mini-ai-panel`) + Unix socket IPC server (`toggle`, `new_conversation`, `quit`).
+- Implement single-instance `Gtk.Application` (`io.github.coffe-cup-ai`) + Unix socket IPC server (`toggle`, `new_conversation`, `quit`).
 - Implement `AssistantViewModel` (`GObject.Object`) with `is_busy`, `streaming_text`, `error_text`, `active_tab` (`new` | `recent` | `old` | `search`), `conversations`, `search_results`, `sync_status`.
 - Implement compact `420×640` panel UI (`Adw.ApplicationWindow`) with:
   - Dedicated **`New`**, **`Recent`**, **`Old`**, and **`Search`** buttons + header spinner
@@ -113,11 +113,11 @@ Unix domain socket at `$XDG_RUNTIME_DIR/mini-ai-panel.sock` (JSON lines, local u
 
 ### M4 — GNOME Shell Top-Navbar Extension & Desktop Entry
 - Write `extension/metadata.json` (`shell-version`, `session-modes: ["user"]`, `uuid`) and `extension/extension.js` (<200 lines ESM: single top-panel popup icon, tooltip, left-click toggle/launch/focus, right-click `New Conversation` / `Quit Assistant`, clean disable).
-- Write `packaging/io.github.mini-ai-panel.desktop` + `Makefile` install target (`~/.local/share/gnome-shell/extensions/<uuid>/` & `~/.local/share/applications/`).
+- Write `packaging/io.github.coffe-cup-ai.desktop` + `Makefile` install target (`~/.local/share/gnome-shell/extensions/<uuid>/` & `~/.local/share/applications/`).
 - Validate with `eslint` and extension unit/contract tests.
 
 ### M5 — Packaging, CI & Coverage Gate
-- Add `packaging/flatpak/io.github.mini-ai-panel.yml` (pinned GNOME runtime, `flatpak-pip-generator` deps, minimal permissions, extension excluded).
+- Add `packaging/flatpak/io.github.coffe-cup-ai.yml` (pinned GNOME runtime, `flatpak-pip-generator` deps, minimal permissions, extension excluded).
 - Add `.github/workflows/ci.yml` (`ruff check`, `ruff format --check`, `mypy src/`, `pytest --cov-fail-under=80`, `gitleaks`, `eslint`, `flatpak-builder` smoke test) and `release.yml`.
 - Update `README.md` with one-command local build/install instructions.
 

@@ -13,10 +13,10 @@ Package the assistant as a Flatpak, wire CI, and keep builds reproducible. This 
 
 ## Mandatory practices
 
-1. Ship one Flatpak manifest at `packaging/flatpak/io.github.mini-ai-panel.yml`.
+1. Ship one Flatpak manifest at `packaging/flatpak/io.github.coffe-cup-ai.yml`.
 2. Pin the runtime version. Do not track `master`.
 3. Bundle Python dependencies with `flatpak-pip-generator` and commit the generated requirements file.
-4. The Flatpak manifest declares only the permissions the app needs: `--socket=session-bus`, `--talk-name=org.freedesktop.secrets`, `--own-name=io.github.mini-ai-panel`, and network access for HTTPS providers.
+4. The Flatpak manifest declares only the permissions the app needs: `--socket=session-bus`, `--talk-name=org.freedesktop.secrets`, `--own-name=io.github.coffe-cup-ai`, and network access for HTTPS providers.
 5. The extension is NOT bundled in the Flatpak. It installs separately to `~/.local/share/gnome-shell/extensions/`.
 6. CI runs, in order: `ruff check`, `ruff format --check`, `mypy src/`, `pytest --cov`, `gitleaks`, `flatpak-builder --run` smoke test.
 7. Coverage threshold is 80% and is enforced with `pytest --cov-fail-under=80`.

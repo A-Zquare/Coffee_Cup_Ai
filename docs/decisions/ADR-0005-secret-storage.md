@@ -7,7 +7,7 @@ Accepted
 Mini AI in Panel integrates with external LLM providers (NVIDIA NIM, Groq, Google Gemini). API keys must never be persisted in plaintext config files, SQLite tables, GNOME extension GSettings, logs, or crash dumps.
 
 ## Decision
-1. **Primary Secret Store**: Use the Freedesktop Secret Service (GNOME Keyring) via `secretstorage` under one dedicated collection named `mini-ai-panel`. Each key is stored as an item with label `provider:<name>`.
+1. **Primary Secret Store**: Use the Freedesktop Secret Service (GNOME Keyring) via `secretstorage` under one dedicated collection named `coffe-cup-ai`. Each key is stored as an item with label `provider:<name>`.
 2. **Isolation**: All secret reads/writes flow exclusively through `src/mini_ai_panel/infrastructure/secrets/` exposing `get_secret(name) -> str` and `set_secret(name, value) -> None`.
 3. **Local Development Fallback**: Environment variables (`MINI_AI_PANEL_<PROVIDER>_API_KEY`) are checked only as a fallback when Secret Service is unavailable or explicitly in local dev mode.
 4. **Encrypted Session Fallback**: When Secret Service is unavailable on headless/non-keyring sessions, an optional encrypted file store derived from session entropy (`cryptography.fernet`) may be used rather than plaintext.
@@ -19,4 +19,4 @@ Mini AI in Panel integrates with external LLM providers (NVIDIA NIM, Groq, Googl
    - Any future tool/command execution requires explicit user confirmation displaying the exact command.
 7. **Least Privilege**:
    - App runs as the invoking user (no setuid, no polkit).
-   - Flatpak requests only `--socket=session-bus`, `--talk-name=org.freedesktop.secrets`, `--own-name=io.github.mini-ai-panel`, and HTTPS network access.
+   - Flatpak requests only `--socket=session-bus`, `--talk-name=org.freedesktop.secrets`, `--own-name=io.github.coffe-cup-ai`, and HTTPS network access.

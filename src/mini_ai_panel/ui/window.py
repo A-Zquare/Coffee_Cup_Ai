@@ -198,7 +198,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.set_size_request(360, 480)
         self.set_decorated(False)
         self.set_resizable(False)
-        self.add_css_class("mini-ai-panel-window")
+        self.add_css_class("coffe-cup-ai-window")
         self.connect("close-request", self._on_close_request)
 
         self._toast_overlay = Adw.ToastOverlay()

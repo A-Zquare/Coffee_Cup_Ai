@@ -2,10 +2,10 @@
 Type=Application
 Name=Coffee AI
 Comment=Coffee — compact top-panel AI assistant popup
-Exec=mini-ai-panel
-Icon=io.github.mini-ai-panel
+Exec=coffe-cup-ai
+Icon=io.github.coffe-cup-ai
 Terminal=false
 Categories=Utility;GTK;
 Keywords=assistant;ai;gnome;search;
 StartupNotify=true
-StartupWMClass=io.github.mini-ai-panel
+StartupWMClass=io.github.coffe-cup-ai

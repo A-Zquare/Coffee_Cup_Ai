@@ -15,7 +15,7 @@ def test_package_version_is_defined() -> None:
 
 def test_pyproject_and_gitignore_rules() -> None:
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'name = "mini-ai-panel"' in pyproject
+    assert 'name = "coffe-cup-ai"' in pyproject
     assert "--cov=mini_ai_panel" in pyproject
 
     gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")

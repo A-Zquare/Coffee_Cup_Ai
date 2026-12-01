@@ -43,19 +43,19 @@ from mini_ai_panel.ui.tray import StatusNotifierTray  # noqa: E402
 from mini_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 from mini_ai_panel.ui.window import AssistantWindow  # noqa: E402
 
-APP_ID = "io.github.mini-ai-panel"
+APP_ID = "io.github.coffe-cup-ai"
 
 
 def _default_data_dir() -> Path:
     xdg_data = os.environ.get("XDG_DATA_HOME", "").strip()
     base = Path(xdg_data) if xdg_data else Path.home() / ".local" / "share"
-    return base / "mini-ai-panel"
+    return base / "coffe-cup-ai"
 
 
 def _default_config_dir() -> Path:
     xdg_cfg = os.environ.get("XDG_CONFIG_HOME", "").strip()
     base = Path(xdg_cfg) if xdg_cfg else Path.home() / ".config"
-    return base / "mini-ai-panel"
+    return base / "coffe-cup-ai"
 
 
 def _default_migrations_dir() -> Path:

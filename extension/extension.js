@@ -9,9 +9,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-const DESKTOP_ID = 'io.github.mini-ai-panel.desktop';
-const SOCKET_NAME = 'mini-ai-panel.sock';
-const LOCK_NAME = 'mini-ai-panel.lock';
+const DESKTOP_ID = 'io.github.coffe-cup-ai.desktop';
+const SOCKET_NAME = 'coffe-cup-ai.sock';
+const LOCK_NAME = 'coffe-cup-ai.lock';
 
 const AssistantPanelButton = GObject.registerClass(
     class AssistantPanelButton extends PanelMenu.Button {
@@ -99,7 +99,7 @@ export default class MiniAIPanelExtension extends Extension {
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
-        if (!wmClass.includes('mini-ai-panel') && !title.includes('coffee'))
+        if (!wmClass.includes('coffe-cup-ai') && !title.includes('coffee'))
             return;
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             const monitor = Main.layoutManager.primaryMonitor;
@@ -184,8 +184,8 @@ export default class MiniAIPanelExtension extends Extension {
                 return;
             }
             const binPath =
-                GLib.find_program_in_path('mini-ai-panel') ||
-                GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'mini-ai-panel']);
+                GLib.find_program_in_path('coffe-cup-ai') ||
+                GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
             Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
         } catch (err) {
             console.error(`Mini AI launch failed: ${err}`);

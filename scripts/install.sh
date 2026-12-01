@@ -52,8 +52,8 @@ fi
 make install-extension
 
 if [ "$START_HIDDEN" = true ]; then
-    nohup setsid "$HOME/.local/bin/mini-ai-panel" --hidden >/tmp/mini-ai-panel.log 2>&1 </dev/null &
-    echo "[install] Started mini-ai-panel in background (--hidden)."
+    nohup setsid "$HOME/.local/bin/coffe-cup-ai" --hidden >/tmp/coffe-cup-ai.log 2>&1 </dev/null &
+    echo "[install] Started coffe-cup-ai in background (--hidden)."
 fi
 
 echo ""

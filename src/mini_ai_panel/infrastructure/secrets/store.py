@@ -16,7 +16,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from mini_ai_panel.domain.exceptions import SecretNotFoundError
 
-COLLECTION_NAME = "mini-ai-panel"
+COLLECTION_NAME = "coffe-cup-ai"
 _REDACTED_SECRETS: set[str] = set()
 _REDACT_LOCK = threading.Lock()
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (

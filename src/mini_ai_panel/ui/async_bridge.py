@@ -19,7 +19,7 @@ class AsyncioGtkBridge:
     def __init__(self) -> None:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(
-            target=self._run_loop, name="mini-ai-panel-asyncio", daemon=True
+            target=self._run_loop, name="coffe-cup-ai-asyncio", daemon=True
         )
         self._started = False
 

@@ -247,7 +247,7 @@ def test_asyncio_gtk_bridge_and_application_lifecycle(tmp_path: Path) -> None:
     app = AssistantApplication(
         db_path=tmp_path / "app.db",
         migrations_dir=MIGRATIONS_DIR,
-        application_id="io.github.mini-ai-panel.lifecycle-test",
+        application_id="io.github.coffe-cup-ai.lifecycle-test",
     )
     app.register(None)
     app.do_activate()

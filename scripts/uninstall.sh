@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
 
-if [ -S "${XDG_RUNTIME_DIR:-/tmp}/mini-ai-panel.sock" ]; then
+if [ -S "${XDG_RUNTIME_DIR:-/tmp}/coffe-cup-ai.sock" ]; then
     .venv/bin/python -c "from mini_ai_panel.infrastructure.ipc import send_ipc_command; send_ipc_command('quit')" || true
 fi
 

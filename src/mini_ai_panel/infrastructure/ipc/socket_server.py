@@ -17,17 +17,17 @@ def _runtime_dir() -> Path:
     raw = os.environ.get("XDG_RUNTIME_DIR", "").strip()
     if raw:
         return Path(raw)
-    return Path(f"/tmp/mini-ai-panel-{os.getuid()}")  # noqa: S108
+    return Path(f"/tmp/coffe-cup-ai-{os.getuid()}")  # noqa: S108
 
 
 def default_socket_path() -> Path:
     """Return the runtime Unix domain socket path."""
-    return _runtime_dir() / "mini-ai-panel.sock"
+    return _runtime_dir() / "coffe-cup-ai.sock"
 
 
 def default_lock_path() -> Path:
     """Return the runtime single-instance lock file path."""
-    return _runtime_dir() / "mini-ai-panel.lock"
+    return _runtime_dir() / "coffe-cup-ai.lock"
 
 
 class IPCServer:

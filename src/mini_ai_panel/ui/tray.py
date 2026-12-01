@@ -268,7 +268,7 @@ class StatusNotifierTray:
             "Id": GLib.Variant("s", "coffee-ai-panel"),
             "Title": GLib.Variant("s", "Coffee AI"),
             "Status": GLib.Variant("s", "Active"),
-            "IconName": GLib.Variant("s", "io.github.mini-ai-panel"),
+            "IconName": GLib.Variant("s", "io.github.coffe-cup-ai"),
             "ItemIsMenu": GLib.Variant("b", False),
             "Menu": GLib.Variant("o", "/Menu"),
         }

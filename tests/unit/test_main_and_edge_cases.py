@@ -75,10 +75,10 @@ def test_main_sanitize_env_and_hidden_flag(monkeypatch: pytest.MonkeyPatch) -> N
     fake_ui_app.AssistantApplication = _FakeApp  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "mini_ai_panel.ui.app", fake_ui_app)
 
-    rc = main_mod.main(["mini-ai-panel", "--hidden"])
+    rc = main_mod.main(["coffe-cup-ai", "--hidden"])
     assert rc == 0
     assert captured["start_hidden"] is True
-    assert captured["argv"] == ["mini-ai-panel"]
+    assert captured["argv"] == ["coffe-cup-ai"]
 
 
 async def test_db_error_paths_memory_edge_cases_and_optimistic_rollback(tmp_path: Path) -> None:
