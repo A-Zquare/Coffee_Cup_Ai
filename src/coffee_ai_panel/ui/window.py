@@ -28,6 +28,8 @@ from coffee_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noq
 _ = gettext.gettext
 _CSS_LOADED = False
 _STYLE_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
+_DONATE_QR_PATH = Path(__file__).resolve().parent / "assets" / "donate-upi-qr.png"
+_UPI_ID = "adithyen@kotakbank"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
 MAX_VISIBLE_MESSAGES = 50
 
@@ -185,6 +187,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._typing_step: int = 0
         self._stick_to_bottom: bool = True
         self._settings_dialog: Adw.Window | None = None
+        self._donate_dialog: Adw.Window | None = None
         self._memory_list: Gtk.ListBox | None = None
         self._settings_refresh: Any = None
         self._active_stream_label: Gtk.Label | None = None
@@ -255,6 +258,11 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         self.spinner = Gtk.Spinner()
 
+        self.donate_button = Gtk.Button(icon_name="emblem-favorite-symbolic")
+        self.donate_button.add_css_class("flat")
+        self.donate_button.set_tooltip_text(_("Buy Me a Coffee (UPI)"))
+        self.donate_button.connect("clicked", lambda _b: self._open_donate_dialog())
+
         self.popout_button = Gtk.Button(icon_name="window-new-symbolic")
         self.popout_button.add_css_class("flat")
         self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
@@ -274,6 +282,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.coffee_pet,
             title_box,
             self.spinner,
+            self.donate_button,
             self.popout_button,
             self.settings_button,
             hide_btn,
@@ -884,6 +893,10 @@ class AssistantWindow(Adw.ApplicationWindow):
             mem_scroll.set_child(mem_list)
             self._memory_list = mem_list
 
+            donate_btn = Gtk.Button(label=_("Buy Me a Coffee (UPI)"))
+            donate_btn.add_css_class("suggested-action")
+            donate_btn.connect("clicked", lambda _b: self._open_donate_dialog())
+
             quit_row = Gtk.Button(label=_("Quit Background Service"))
             quit_row.add_css_class("destructive-action")
             quit_row.connect("clicked", self._on_quit_clicked)
@@ -899,6 +912,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             for widget in (
                 provider_card,
                 mem_card,
+                donate_btn,
                 quit_row,
             ):
                 body.append(widget)
@@ -910,6 +924,64 @@ class AssistantWindow(Adw.ApplicationWindow):
             self._settings_refresh()
         self._vm.load_memories()
         self._settings_dialog.present()
+
+    def _open_donate_dialog(self) -> None:
+        if self._donate_dialog is None:
+            dialog = Adw.Window(
+                transient_for=self,
+                modal=True,
+                title=_("Buy Me a Coffee"),
+                default_width=320,
+                default_height=360 if _DONATE_QR_PATH.exists() else 210,
+            )
+            dialog.set_hide_on_close(True)
+
+            outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            hdr = Adw.HeaderBar()
+            outer.append(hdr)
+
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            for setter in (
+                body.set_margin_top,
+                body.set_margin_bottom,
+                body.set_margin_start,
+                body.set_margin_end,
+            ):
+                setter(14)
+
+            intro = Gtk.Label(
+                label=_("Support Coffee AI development — scan with any UPI app or copy the UPI ID."),
+                xalign=0.5,
+            )
+            intro.set_justify(Gtk.Justification.CENTER)
+            intro.set_wrap(True)
+            intro.add_css_class("mini-ai-row-subtitle")
+            body.append(intro)
+
+            if _DONATE_QR_PATH.exists():
+                qr_pic = Gtk.Picture.new_for_filename(str(_DONATE_QR_PATH))
+                qr_pic.set_can_shrink(True)
+                qr_pic.set_size_request(190, 190)
+                qr_pic.set_halign(Gtk.Align.CENTER)
+                body.append(qr_pic)
+
+            upi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            upi_row.set_halign(Gtk.Align.CENTER)
+            upi_lbl = Gtk.Label(label=f"UPI ID: {_UPI_ID}")
+            upi_lbl.set_selectable(True)
+            upi_lbl.add_css_class("mini-ai-title")
+            copy_upi_btn = Gtk.Button(label=_("Copy UPI ID"))
+            copy_upi_btn.add_css_class("suggested-action")
+            copy_upi_btn.connect("clicked", lambda _b: self._copy_text(_UPI_ID))
+            upi_row.append(upi_lbl)
+            upi_row.append(copy_upi_btn)
+            body.append(upi_row)
+
+            outer.append(body)
+            dialog.set_content(outer)
+            self._donate_dialog = dialog
+
+        self._donate_dialog.present()
 
     def _on_quit_clicked(self, _btn: Gtk.Button) -> None:
         self.allow_close_exit()

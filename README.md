@@ -10,7 +10,15 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own API key and chat directly from your system panel without opening browser tabs.
+**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
+
+---
+
+## Why Coffee AI?
+
+When you're deep in coding or studying and hit a quick question, opening a browser tab for ChatGPT or another web AI breaks your flow — by the time the tab loads and you switch windows, you've already lost your train of thought.
+
+**Coffee AI** fixes that: press **`Ctrl+Alt+C`** (or click the Coffee icon in your top panel) to get an instant answer in seconds using **fast, free-tier models** (Groq, Google Gemini, NVIDIA NIM) with **built-in long-term memory** — right above your code, then press **`Esc`** and keep building.
 
 ---
 
@@ -28,14 +36,33 @@ Download the ready-to-install file for your OS directly from [**Releases (`v0.1.
 
 ### Ubuntu / Debian (`.deb`)
 ```bash
+# Install
 sudo apt install ./coffee-ai-panel_0.1.0_all.deb
+
+# Reinstall / update the same version
+sudo apt install --reinstall ./coffee-ai-panel_0.1.0_all.deb
+
+# Uninstall (removes app, background service, shortcut, and panel extension)
+sudo apt remove coffee-ai-panel
+
+# If the panel icon was still cached in GNOME Shell on Wayland:
+gnome-extensions disable coffe-cup-ai@io.github.coffe-cup-ai 2>/dev/null || true
+pkill -f coffe-cup-ai || true
+
+# Uninstall + remove system config
+sudo apt purge coffee-ai-panel
 ```
 - **GNOME Shell 42–47:** Automatically installs the top-panel extension and binds **`Ctrl+Alt+C`**. Log out and back in once on Wayland to activate the panel icon.
 - **KDE / XFCE / Cinnamon:** Automatically enables the system-tray Coffee icon and `coffe-cup-ai --toggle`.
+- **Restart background service after updating:** `pkill -f coffe-cup-ai`
 
 ### Universal Linux (`.flatpak`)
 ```bash
+# Install
 flatpak install ./coffee-ai-panel.flatpak
+
+# Uninstall
+flatpak uninstall io.github.coffe-cup-ai
 ```
 
 ---
@@ -90,10 +117,16 @@ scripts/build-deb.sh  # Standalone .deb package builder
 
 ---
 
-## Support & Contribute
+## Contributors Wanted & Support
 
-If **Coffee AI** saves you time, please consider supporting the project:
+We are actively looking for contributors! Whether you want to improve **GNOME Shell / Wayland UX**, add **new AI providers**, help with **Flatpak / distro packaging**, write **tests**, or add **translations**, your PRs and ideas are very welcome — check [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
-- **Star this repository** on GitHub to help others find it!
-- **Contribute code, bug reports, or UI ideas** — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Star this repository** on GitHub to help other developers & students find it!
+- **Open an issue or PR** — every bug report and feature idea helps.
 - **Share** it with friends on Ubuntu, Fedora, or Arch!
+
+### Buy Me a Coffee (UPI)
+
+If **Coffee AI** saves you time while studying or coding, you can support the project via UPI:
+
+- **UPI ID:** `adithyen@kotakbank`
