@@ -42,12 +42,8 @@ sudo apt install ./coffee-ai-panel_0.1.0_all.deb
 # Reinstall / update the same version
 sudo apt install --reinstall ./coffee-ai-panel_0.1.0_all.deb
 
-# Uninstall (removes app, background service, shortcut, and panel extension)
+# Uninstall (automatically stops the app, removes the shortcut, and disables the panel extension)
 sudo apt remove coffee-ai-panel
-
-# If the panel icon was still cached in GNOME Shell on Wayland:
-gnome-extensions disable coffe-cup-ai@io.github.coffe-cup-ai 2>/dev/null || true
-pkill -f coffe-cup-ai || true
 
 # Uninstall + remove system config
 sudo apt purge coffee-ai-panel

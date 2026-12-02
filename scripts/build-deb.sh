@@ -129,13 +129,15 @@ cat > "$STAGE_DIR/DEBIAN/prerm" <<EOF
 #!/usr/bin/env bash
 set -e
 pkill -f "coffee_ai_panel.main" >/dev/null 2>&1 || true
-pkill -f "coffe-cup-ai" >/dev/null 2>&1 || true
 
-if [ -n "\${SUDO_USER:-}" ] && command -v gnome-shell >/dev/null 2>&1; then
-    USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
-    BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
-    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions disable '${EXT_UUID}'" >/dev/null 2>&1 || true
-    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
+for BUS_SOCK in /run/user/*/bus; do
+    [ -S "\$BUS_SOCK" ] || continue
+    USER_UID="\$(basename "\$(dirname "\$BUS_SOCK")")"
+    TARGET_USER="\$(id -nu "\$USER_UID" 2>/dev/null || true)"
+    [ -n "\$TARGET_USER" ] || continue
+    BUS_ADDR="unix:path=\$BUS_SOCK"
+    su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions disable '${EXT_UUID}'" >/dev/null 2>&1 || true
+    su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
 from gi.repository import Gio
 
 shell_settings = Gio.Settings.new('org.gnome.shell')
@@ -149,15 +151,13 @@ mk.set_strv('custom-keybindings', kbs)
 Gio.Settings.sync()
 PYEOF
 " >/dev/null 2>&1 || true
-fi
-
-rm -rf "/usr/share/gnome-shell/extensions/${EXT_UUID}"
-if [ -n "\${SUDO_USER:-}" ]; then
-    USER_HOME="\$(getent passwd "\$SUDO_USER" | cut -d: -f6 || true)"
+    USER_HOME="\$(getent passwd "\$TARGET_USER" | cut -d: -f6 || true)"
     if [ -n "\$USER_HOME" ]; then
         rm -rf "\$USER_HOME/.local/share/gnome-shell/extensions/${EXT_UUID}"
     fi
-fi
+done
+
+rm -rf "/usr/share/gnome-shell/extensions/${EXT_UUID}"
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN"
 chmod 0644 "$STAGE_DIR/DEBIAN/control"
