@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-**Coffee AI** is an open-source, memory-optimized desktop AI assistant for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
+**Coffee AI** is an open-source, memory-optimized desktop AI panel for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
 
 ---
 
@@ -22,11 +22,11 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshot
 
-| Home Popup UI | Provider & API Key Settings |
-|---|---|
-| <img src="docs/assets/coffee-popup-preview.png" alt="Coffee AI Home Popup" width="380"/> | <img src="docs/assets/coffee-settings-preview.png" alt="Coffee AI Settings" width="380"/> |
+<p align="center">
+  <img src="docs/assets/coffee-popup-preview.png" alt="Coffee AI Panel" width="380"/>
+</p>
 
 ---
 
@@ -104,7 +104,7 @@ src/coffee_ai_panel/
 │   ├── secrets/      # 0600 Fernet encrypted local vault + log redaction
 │   └── ipc/          # Async Unix domain socket server/client (--toggle, hide, quit)
 └── ui/
-    ├── window.py     # GTK4/Libadwaita popup, Markdown table/code renderer, rename/delete
+    ├── window.py     # GTK4/Libadwaita AI panel, Markdown table/code renderer, rename/delete
     ├── coffee_pet.py # Cairo CoffeePetWidget & CoffeePourLoader animations
     └── tray.py       # DBus StatusNotifierItem fallback for non-GNOME Linux desktops
 extension/            # GNOME Shell 42–44 (legacy) & 45–47 (ESM) top-panel extensions

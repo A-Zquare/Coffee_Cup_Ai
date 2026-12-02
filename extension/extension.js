@@ -95,8 +95,10 @@ export default class MiniAIPanelExtension extends Extension {
         let alive = true;
         let attempts = 0;
         const initActor = animate ? win.get_compositor_private() : null;
-        if (initActor)
-            initActor.opacity = 0;
+        if (initActor) {
+            initActor.remove_all_transitions();
+            Object.assign(initActor, {scale_x: 1.0, scale_y: 1.0, opacity: 0});
+        }
         const unmId = win.connect('unmanaged', () => { alive = false; });
         const place = () => {
             if (!alive || ++attempts > 15) {
@@ -123,8 +125,8 @@ export default class MiniAIPanelExtension extends Extension {
                 if (animate && actor) {
                     actor.remove_all_transitions();
                     actor.set_pivot_point(0.5, 0.0);
-                    Object.assign(actor, {scale_x: 0.96, scale_y: 0.86, translation_y: -18, opacity: 0});
-                    actor.ease({scale_x: 1.0, scale_y: 1.0, translation_y: 0, opacity: 255, duration: 170, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => actor.set_pivot_point(0.0, 0.0)});
+                    Object.assign(actor, {scale_x: 1.0, scale_y: 1.0, translation_y: -28, opacity: 0});
+                    actor.ease({translation_y: 0, opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_CUBIC, onComplete: () => actor.set_pivot_point(0.0, 0.0)});
                 }
             } catch (_e) { return GLib.SOURCE_REMOVE; }
             if (unmId) win.disconnect(unmId);

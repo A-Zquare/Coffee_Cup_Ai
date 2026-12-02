@@ -121,8 +121,12 @@ class MiniAIPanelLegacyExtension {
         let alive = true;
         let attempts = 0;
         const initActor = animate ? win.get_compositor_private() : null;
-        if (initActor)
+        if (initActor) {
+            initActor.remove_all_transitions();
+            initActor.scale_x = 1.0;
+            initActor.scale_y = 1.0;
             initActor.opacity = 0;
+        }
         const unmId = win.connect('unmanaged', () => {
             alive = false;
         });
@@ -153,17 +157,15 @@ class MiniAIPanelLegacyExtension {
                 if (animate && actor) {
                     actor.remove_all_transitions();
                     actor.set_pivot_point(0.5, 0.0);
-                    actor.scale_x = 0.96;
-                    actor.scale_y = 0.86;
-                    actor.translation_y = -18;
+                    actor.scale_x = 1.0;
+                    actor.scale_y = 1.0;
+                    actor.translation_y = -28;
                     actor.opacity = 0;
                     actor.ease({
-                        scale_x: 1.0,
-                        scale_y: 1.0,
                         translation_y: 0,
                         opacity: 255,
-                        duration: 170,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                        duration: 180,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                         onComplete: () => {
                             actor.set_pivot_point(0.0, 0.0);
                         },
