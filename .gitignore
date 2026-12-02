@@ -10,7 +10,7 @@
 *credentials*
 *apikey*
 !.agents/skills/secrets-security-engineering/
-!src/mini_ai_panel/infrastructure/secrets/
+!src/coffee_ai_panel/infrastructure/secrets/
 !docs/decisions/ADR-0005-secret-storage.md
 !tests/**/test_secrets*.py
 
