@@ -400,12 +400,10 @@ def run_windows_app() -> int:
     tray.setContextMenu(menu)
     tray.activated.connect(
         lambda reason: (
-            popup.hide()
-            if popup.isVisible()
-            else popup.show_anchored()
+            (popup.hide() if popup.isVisible() else popup.show_anchored())
+            if reason == QSystemTrayIcon.ActivationReason.Trigger
+            else None
         )
-        if reason == QSystemTrayIcon.ActivationReason.Trigger
-        else None
     )
     tray.show()
     popup.show_anchored()

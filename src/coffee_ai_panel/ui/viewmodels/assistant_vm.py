@@ -168,9 +168,7 @@ class AssistantViewModel(GObject.Object):
             for cb in self._on_conversation_loaded:
                 cb([])
 
-        self.search_hits = [
-            h for h in self.search_hits if h.conversation_id != conversation_id
-        ]
+        self.search_hits = [h for h in self.search_hits if h.conversation_id != conversation_id]
 
         async def _del() -> None:
             await self._conv_svc.delete_conversation(conversation_id)

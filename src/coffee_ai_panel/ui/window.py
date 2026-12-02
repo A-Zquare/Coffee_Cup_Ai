@@ -111,11 +111,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
             container.append(code_lbl)
             continue
 
-        if (
-            "|" in line
-            and idx + 1 < len(lines)
-            and _is_table_sep(lines[idx + 1])
-        ):
+        if "|" in line and idx + 1 < len(lines) and _is_table_sep(lines[idx + 1]):
             _flush_prose()
             headers = _parse_table_row(line)
             idx += 2
@@ -733,9 +729,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 else:
                     key_status_label.set_text(_("API key status: Not set — paste your key below"))
                     key_status_label.remove_css_class("mini-ai-security-note")
-                    key_entry.set_property(
-                        "placeholder-text", _("Paste API Key")
-                    )
+                    key_entry.set_property("placeholder-text", _("Paste API Key"))
 
             def _sync_provider_widgets(use_vm_model: bool) -> None:
                 nonlocal syncing_ui, current_models

@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
             logging.getLogger(__name__).debug("IPC toggle fallback to launch: %s", exc)
 
     from gi.repository import GLib
+
     GLib.set_prgname("io.github.coffe-cup-ai")
     from coffee_ai_panel.ui.app import AssistantApplication
 

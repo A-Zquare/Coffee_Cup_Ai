@@ -259,11 +259,7 @@ class StatusNotifierTray:
         prop: str,
     ) -> GLib.Variant | None:
         if prop == "IconPixmap":
-            data = (
-                self._think_pixmaps[self._frame % 2]
-                if self._thinking
-                else self._idle_pixmap
-            )
+            data = self._think_pixmaps[self._frame % 2] if self._thinking else self._idle_pixmap
             if data:
                 return GLib.Variant("a(iiay)", [(22, 22, data)])
             return GLib.Variant("a(iiay)", [])
