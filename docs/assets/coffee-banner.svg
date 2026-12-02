@@ -26,7 +26,7 @@
     </style>
   </defs>
   <rect x="0" y="0" width="800" height="180" rx="18" fill="url(#bg)"/>
-  <g class="bob" transform="translate(54, 34)">
+  <g class="bob" transform="translate(50, 34)">
     <path class="steam" d="M36 30 C32 22, 40 16, 36 8" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
     <path class="steam2" d="M52 28 C48 20, 56 14, 52 6" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
     <path class="steam3" d="M68 30 C64 22, 72 16, 68 8" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
@@ -38,12 +38,12 @@
     <ellipse cx="35" cy="69" rx="3.8" ry="2" fill="#e87e75" opacity="0.7"/>
     <ellipse cx="67" cy="69" rx="3.8" ry="2" fill="#e87e75" opacity="0.7"/>
   </g>
-  <text x="190" y="82" fill="#f7f2ec" font-family="Inter, Segoe UI, sans-serif" font-size="38" font-weight="800">Coffee AI</text>
-  <text x="190" y="114" fill="#c9bed8" font-family="Inter, Segoe UI, sans-serif" font-size="16">Lightweight top-panel AI popup for Linux (GNOME &amp; Tray) &amp; Windows — Bring Your Own API Key</text>
-  <rect x="190" y="130" width="120" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
-  <text x="250" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Low Memory</text>
-  <rect x="322" y="130" width="142" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
-  <text x="393" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Clean Architecture</text>
-  <rect x="476" y="130" width="136" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
-  <text x="544" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">SQLite FTS5</text>
+  <text x="180" y="78" fill="#f7f2ec" font-family="Inter, Segoe UI, sans-serif" font-size="36" font-weight="800">Coffee AI</text>
+  <text x="180" y="108" fill="#c9bed8" font-family="Inter, Segoe UI, sans-serif" font-size="14.5">Lightweight desktop AI popup for Linux &amp; Windows — Bring Your Own Key</text>
+  <rect x="180" y="126" width="116" height="24" rx="12" fill="#6b5ce7" opacity="0.32"/>
+  <text x="238" y="142" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Low Memory</text>
+  <rect x="308" y="126" width="140" height="24" rx="12" fill="#6b5ce7" opacity="0.32"/>
+  <text x="378" y="142" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Clean Architecture</text>
+  <rect x="460" y="126" width="126" height="24" rx="12" fill="#6b5ce7" opacity="0.32"/>
+  <text x="523" y="142" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">SQLite FTS5</text>
 </svg>

@@ -17,9 +17,9 @@
 
 ## Screenshots
 
-| Top-Right Control-Center-Style Popup | Recent (Last 6) & Full Chat History |
+| Top-Right Control-Center-Style Popup | Clean Chat History & Summary |
 |---|---|
-| ![Coffee AI Popup](docs/assets/coffee-popup-preview.jpg) | ![Coffee AI History](docs/assets/coffee-history-preview.png) |
+| <img src="docs/assets/coffee-popup-preview.jpg" alt="Coffee AI Popup" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
 
 ---
 
