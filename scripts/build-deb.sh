@@ -5,7 +5,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
 
 PKG_NAME="coffee-ai-panel"
-VERSION="0.1.0"
+VERSION="0.1.1"
 ARCH="all"
 STAGE_DIR="$REPO_DIR/build/deb-stage"
 DIST_DIR="$REPO_DIR/dist"

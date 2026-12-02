@@ -33,15 +33,15 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 ## 📦 Install (No Repo Clone Required)
 
-Download the ready-to-install file for your OS directly from [**Releases (`v0.1.0`)**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases/tag/v0.1.0) (all releases: [github.com/A-Zquare/Coffee_Cup_Ai/releases](https://github.com/A-Zquare/Coffee_Cup_Ai/releases)):
+Download the ready-to-install file for your Linux distro directly from [**Releases (`v0.1.1`)**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases/tag/v0.1.1) (all releases: [github.com/A-Zquare/Coffee_Cup_Ai/releases](https://github.com/A-Zquare/Coffee_Cup_Ai/releases)):
 
 ### Ubuntu / Debian (`.deb`)
 ```bash
 # Install
-sudo apt install ./coffee-ai-panel_0.1.0_all.deb
+sudo apt install ./coffee-ai-panel_0.1.1_all.deb
 
 # Reinstall / update the same version
-sudo apt install --reinstall ./coffee-ai-panel_0.1.0_all.deb
+sudo apt install --reinstall ./coffee-ai-panel_0.1.1_all.deb
 
 # Uninstall (automatically stops the app, removes the shortcut, and disables the panel extension)
 sudo apt remove coffee-ai-panel

@@ -10,7 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_package_version_is_defined() -> None:
-    assert coffee_ai_panel.__version__ == "0.1.0"
+    assert coffee_ai_panel.__version__ == "0.1.1"
 
 
 def test_pyproject_and_gitignore_rules() -> None:
