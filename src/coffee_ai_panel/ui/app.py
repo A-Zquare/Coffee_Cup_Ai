@@ -282,6 +282,7 @@ class AssistantApplication(Adw.Application):
                 self._window.set_visible(False)
                 self._trim_memory()
             else:
+                self._window.set_visible(True)
                 self._window.present()
         elif command == "hide":
             if self._window.is_visible():

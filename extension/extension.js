@@ -102,9 +102,12 @@ export default class MiniAIPanelExtension extends Extension {
             return;
         let alive = true;
         let attempts = 0;
+        const initActor = animate ? win.get_compositor_private() : null;
+        if (initActor)
+            initActor.opacity = 0;
         const unmId = win.connect('unmanaged', () => { alive = false; });
         const place = () => {
-            if (!alive || ++attempts > 10)
+            if (!alive || ++attempts > 15)
                 return GLib.SOURCE_REMOVE;
             try {
                 const monitor = Main.layoutManager.primaryMonitor;
@@ -113,8 +116,11 @@ export default class MiniAIPanelExtension extends Extension {
                 const rect = win.get_frame_rect();
                 if (rect.width <= 0)
                     return GLib.SOURCE_CONTINUE;
-                if (rect.width > 560)
+                if (rect.width > 560) {
+                    const a = win.get_compositor_private();
+                    if (a) a.opacity = 255;
                     return GLib.SOURCE_REMOVE;
+                }
                 const panelHeight = Main.panel.height || 28;
                 win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
                 if (!win.above)
@@ -132,7 +138,7 @@ export default class MiniAIPanelExtension extends Extension {
                 win.disconnect(unmId);
             return GLib.SOURCE_REMOVE;
         };
-        const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+        const tid = GLib.timeout_add(GLib.PRIORITY_HIGH, 16, () => {
             const cont = place();
             if (cont === GLib.SOURCE_REMOVE)
                 this._timers.delete(tid);
