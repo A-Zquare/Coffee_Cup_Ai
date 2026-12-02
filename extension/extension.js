@@ -67,16 +67,11 @@ export default class MiniAIPanelExtension extends Extension {
             'right'
         );
         this._timers = new Set();
-        this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
-            this._anchorIfAssistant(win, false);
-        });
+        this._windowCreatedId = global.display.connect('window-created', (_d, win) => this._anchorIfAssistant(win, false));
         this._windowMapId = global.window_manager.connect('map', (_wm, actor) => {
-            if (actor?.meta_window)
-                this._anchorIfAssistant(actor.meta_window, true);
+            if (actor?.meta_window) this._anchorIfAssistant(actor.meta_window, true);
         });
-        this._focusWindowId = global.display.connect('notify::focus-window', () => {
-            this._anchorIfAssistant(global.display.focus_window, false);
-        });
+        this._focusWindowId = global.display.connect('notify::focus-window', () => this._anchorIfAssistant(global.display.focus_window, false));
         this._panelMenuSignals = [];
         for (const key of ['quickSettings', 'aggregateMenu', 'dateMenu']) {
             const menu = Main.panel.statusArea[key]?.menu;
@@ -128,33 +123,16 @@ export default class MiniAIPanelExtension extends Extension {
                 if (animate && actor) {
                     actor.remove_all_transitions();
                     actor.set_pivot_point(0.5, 0.0);
-                    actor.scale_x = 0.96;
-                    actor.scale_y = 0.86;
-                    actor.translation_y = -18;
-                    actor.opacity = 0;
-                    actor.ease({
-                        scale_x: 1.0,
-                        scale_y: 1.0,
-                        translation_y: 0,
-                        opacity: 255,
-                        duration: 170,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                        onComplete: () => {
-                            actor.set_pivot_point(0.0, 0.0);
-                        },
-                    });
+                    Object.assign(actor, {scale_x: 0.96, scale_y: 0.86, translation_y: -18, opacity: 0});
+                    actor.ease({scale_x: 1.0, scale_y: 1.0, translation_y: 0, opacity: 255, duration: 170, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => actor.set_pivot_point(0.0, 0.0)});
                 }
-            } catch (_e) {
-                return GLib.SOURCE_REMOVE;
-            }
-            if (unmId)
-                win.disconnect(unmId);
+            } catch (_e) { return GLib.SOURCE_REMOVE; }
+            if (unmId) win.disconnect(unmId);
             return GLib.SOURCE_REMOVE;
         };
         const tid = GLib.timeout_add(GLib.PRIORITY_HIGH, 16, () => {
             const cont = place();
-            if (cont === GLib.SOURCE_REMOVE)
-                this._timers.delete(tid);
+            if (cont === GLib.SOURCE_REMOVE) this._timers.delete(tid);
             return cont;
         });
         this._timers.add(tid);

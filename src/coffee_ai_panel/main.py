@@ -31,12 +31,7 @@ def _sanitize_snap_gtk_env() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Launch or toggle the assistant application (GTK4 on Linux, Qt6 tray on Windows)."""
-    if sys.platform == "win32":
-        from coffee_ai_panel.ui.windows_app import run_windows_app
-
-        return run_windows_app()
-
+    """Launch or toggle the GTK4 assistant application."""
     _sanitize_snap_gtk_env()
     raw_args = list(sys.argv if argv is None else argv)
     if "--toggle" in raw_args:

@@ -41,7 +41,7 @@
     </g>
   </g>
   <text x="180" y="78" fill="#f7f2ec" font-family="Inter, Segoe UI, sans-serif" font-size="36" font-weight="800">Coffee AI</text>
-  <text x="180" y="108" fill="#c9bed8" font-family="Inter, Segoe UI, sans-serif" font-size="14.5">Lightweight desktop AI popup for Linux &amp; Windows — Bring Your Own Key</text>
+  <text x="180" y="108" fill="#c9bed8" font-family="Inter, Segoe UI, sans-serif" font-size="14.5">Lightweight desktop AI popup for Linux — Bring Your Own Key</text>
   <rect x="180" y="126" width="116" height="24" rx="12" fill="#6b5ce7" opacity="0.32"/>
   <text x="238" y="142" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Low Memory</text>
   <rect x="308" y="126" width="140" height="24" rx="12" fill="#6b5ce7" opacity="0.32"/>

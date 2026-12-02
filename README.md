@@ -7,11 +7,10 @@
   <a href="https://github.com/A-Zquare/Coffee_Cup_Ai/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/A-Zquare/Coffee_Cup_Ai/release.yml?style=for-the-badge&label=Release%20Builds" alt="Release"/></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/GTK4-Libadwaita-4A86CF?style=for-the-badge&logo=gnome&logoColor=white" alt="GTK4"/>
-  <img src="https://img.shields.io/badge/Windows-PySide6-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"/>
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support) and **Windows** (`CoffeeAI.exe`). Bring your own API key and chat directly from your system panel without opening browser tabs.
+**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own API key and chat directly from your system panel without opening browser tabs.
 
 ---
 
@@ -39,9 +38,6 @@ sudo apt install ./coffee-ai-panel_0.1.0_all.deb
 flatpak install ./coffee-ai-panel.flatpak
 ```
 
-### Windows (`CoffeeAI.exe`)
-Download **`CoffeeAI.exe`** from GitHub Releases and double-click to launch Coffee in your Windows system tray.
-
 ---
 
 ## Features
@@ -56,19 +52,17 @@ Download **`CoffeeAI.exe`** from GitHub Releases and double-click to launch Coff
 
 ## Clean Architecture
 
-Coffee AI separates pure domain logic from infrastructure and OS-specific UI shells so Linux (GTK4) and Windows (PySide6) share the exact same core:
+Coffee AI separates pure domain logic from infrastructure and the GTK4/Libadwaita UI shell:
 
 ```mermaid
 flowchart TB
     UI_LINUX["GTK4 / Libadwaita UI + GNOME Extension<br/>(window.py, coffee_pet.py, extension/)"]
-    UI_WIN["Windows PySide6 Tray UI<br/>(windows_app.py)"]
     APP["Application Layer<br/>(ChatService, ConversationService, SearchService, MemoryService, OptimisticStateCoordinator)"]
     PORTS["Application Ports (Protocols)<br/>(AIProviderProtocol, RepoProtocols, SecretStoreProtocol)"]
     DOMAIN["Pure Domain Layer<br/>(Conversation, Message, LongTermMemory, TokenBudget, PROVIDER_CATALOG)"]
     INFRA["Infrastructure Layer<br/>(SQLite WAL + FTS5, HTTPX Providers, Encrypted Secrets, Unix IPC)"]
 
     UI_LINUX --> APP
-    UI_WIN --> APP
     APP --> PORTS
     APP --> DOMAIN
     INFRA -. implements .-> PORTS
@@ -89,8 +83,7 @@ src/coffee_ai_panel/
 └── ui/
     ├── window.py     # GTK4/Libadwaita popup, Markdown table/code renderer, rename/delete
     ├── coffee_pet.py # Cairo CoffeePetWidget & CoffeePourLoader animations
-    ├── tray.py       # DBus StatusNotifierItem fallback for non-GNOME Linux desktops
-    └── windows_app.py# Windows PySide6 system-tray popup
+    └── tray.py       # DBus StatusNotifierItem fallback for non-GNOME Linux desktops
 extension/            # GNOME Shell 42–44 (legacy) & 45–47 (ESM) top-panel extensions
 scripts/build-deb.sh  # Standalone .deb package builder
 ```
@@ -103,4 +96,4 @@ If **Coffee AI** saves you time, please consider supporting the project:
 
 - **Star this repository** on GitHub to help others find it!
 - **Contribute code, bug reports, or UI ideas** — see [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Share** it with friends on Ubuntu, Fedora, Arch, or Windows!
+- **Share** it with friends on Ubuntu, Fedora, or Arch!

@@ -23,11 +23,6 @@ dev = [
     "ruff>=0.6.0",
     "mypy>=1.11.0",
 ]
-windows = [
-    "PySide6>=6.7.0",
-    "pyinstaller>=6.0.0",
-    "cryptography>=42.0.0",
-]
 
 [project.scripts]
 coffe-cup-ai = "coffee_ai_panel.main:main"
@@ -52,7 +47,7 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/coffee_ai_panel"]
-omit = ["tests/*", "*/coffee_ai_panel/ui/windows_app.py"]
+omit = ["tests/*"]
 
 [tool.coverage.report]
 fail_under = 80
@@ -82,7 +77,7 @@ mypy_path = "src"
 packages = ["coffee_ai_panel"]
 
 [[tool.mypy.overrides]]
-module = ["gi", "gi.*", "secretstorage", "secretstorage.*", "PySide6", "PySide6.*"]
+module = ["gi", "gi.*", "secretstorage", "secretstorage.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
