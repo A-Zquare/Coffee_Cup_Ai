@@ -10,11 +10,11 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-**Coffee AI** is an open-source, memory-optimized desktopAI Assistant for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
+**Coffee AI** is an open-source, memory-optimized desktop AI assistant for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
 
 ---
 
-## Why Coffee AI?
+## ⚡ Why Coffee AI?
 
 When you're deep in coding or studying and hit a quick question, opening a browser tab for ChatGPT or another web AI breaks your flow — by the time the tab loads and you switch windows, you've already lost your train of thought.
 
@@ -22,15 +22,15 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 ---
 
-## Screenshots
+## 📸 Screenshots
 
 | Top-Right Control-Center-Style Popup | Clean Chat History & Summary |
 |---|---|
-| <img src="docs/assets/coffee-popup-preview.jpg" alt="CoffeeAI Assistant" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
+| <img src="docs/assets/coffee-popup-preview.jpg" alt="Coffee AI Assistant" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
 
 ---
 
-## Install (No Repo Clone Required)
+## 📦 Install (No Repo Clone Required)
 
 Download the ready-to-install file for your OS directly from [**Releases (`v0.1.0`)**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases/tag/v0.1.0) (all releases: [github.com/A-Zquare/Coffee_Cup_Ai/releases](https://github.com/A-Zquare/Coffee_Cup_Ai/releases)):
 
@@ -42,12 +42,8 @@ sudo apt install ./coffee-ai-panel_0.1.0_all.deb
 # Reinstall / update the same version
 sudo apt install --reinstall ./coffee-ai-panel_0.1.0_all.deb
 
-# Uninstall (removes app, background service, shortcut, and panel extension)
+# Uninstall (automatically stops the app, removes the shortcut, and disables the panel extension)
 sudo apt remove coffee-ai-panel
-
-# If the panel icon was still cached in GNOME Shell on Wayland:
-gnome-extensions disable coffe-cup-ai@io.github.coffe-cup-ai 2>/dev/null || true
-pkill -f coffe-cup-ai || true
 
 # Uninstall + remove system config
 sudo apt purge coffee-ai-panel
@@ -67,17 +63,17 @@ flatpak uninstall io.github.coffe-cup-ai
 
 ---
 
-## Features
+## ✨ Features
 
-- **Animated Coffee Pet & Pouring Loader:** 24 FPS Cairo companion (`CoffeePetWidget` + `CoffeePourLoader`) with 0% CPU when hidden.
-- **Bring Your Own API Key (Encrypted Local Vault):** Inline first-run setup for **Groq**, **NVIDIA NIM**, **Google Gemini**, and **OpenAI** — no OS keyring password prompts.
-- **Structured Markdown Output:** Renders tables (`Gtk.Grid`), code blocks, headings, and lists cleanly with 1-click Copy.
-- **Memory-Optimized Core:** Bounded `httpx.AsyncClient` connection pool, SQLite WAL with `cache_size=-2000` + `PRAGMA shrink_memory`, `malloc_trim(0)` on hide, and capped visible message widgets.
-- **3-Tier Memory & FTS5 Search:** Working memory, conversation summaries, and SQLite FTS5 full-text search across **Recent** (last 6), **Chats** (all history), and **Search**.
+- ☕ **Animated Coffee Pet & Pouring Loader:** 24 FPS Cairo companion (`CoffeePetWidget` + `CoffeePourLoader`) with 0% CPU when hidden.
+- 🔐 **Bring Your Own API Key (Encrypted Local Vault):** Inline first-run setup for **Groq**, **NVIDIA NIM**, **Google Gemini**, and **OpenAI** — no OS keyring password prompts.
+- 📝 **Structured Markdown Output:** Renders tables (`Gtk.Grid`), code blocks, headings, and lists cleanly with 1-click Copy.
+- 🧠 **Memory-Optimized Core:** Bounded `httpx.AsyncClient` connection pool, SQLite WAL with `cache_size=-2000` + `PRAGMA shrink_memory`, `malloc_trim(0)` on hide, and capped visible message widgets.
+- 🔍 **3-Tier Memory & FTS5 Search:** Working memory, conversation summaries, and SQLite FTS5 full-text search across **Recent** (last 6), **Chats** (all history), and **Search**.
 
 ---
 
-## Clean Architecture
+## 🧱 Clean Architecture
 
 Coffee AI separates pure domain logic from infrastructure and the GTK4/Libadwaita UI shell:
 
@@ -117,14 +113,14 @@ scripts/build-deb.sh  # Standalone .deb package builder
 
 ---
 
-## Contributors Wanted & Support
+## ☕ Support & Community
 
-We are actively looking for contributors! Whether you want to improve **GNOME Shell / Wayland UX**, add **new AI providers**, help with **Flatpak / distro packaging**, write **tests**, or add **translations**, your PRs and ideas are very welcome — check [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+If **Coffee AI** helps you stay focused while coding or studying, here are a few gentle ways you can support its ongoing development:
 
-- **Star this repository** on GitHub to help other developers & students find it!
-- **Open an issue or PR** — every bug report and feature idea helps.
-- **Share** it with friends on Ubuntu, Fedora, or Arch!
+- ⭐ **Star this repository** on GitHub so other developers and students can discover it.
+- 🤝 **Share ideas or PRs anytime** — whether it's GNOME Shell/Wayland polish, a new AI provider, packaging, translations, or bug reports, every small improvement is warmly appreciated ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- 📣 **Share it** with friends on Ubuntu, Fedora, or Arch!
 
-### Buy Me a Coffee
+### 💛 Buy Me a Coffee
 
-If **Coffee AI** saves you time while studying or coding, you can support the project — see [**DONATE.md**](DONATE.md) for UPI details.
+Coffee AI is built and maintained in spare time as a free, open-source tool. If it saves you time every day, buying me a coffee gently helps support continued updates and maintenance — see [**DONATE.md**](DONATE.md) ☕.
