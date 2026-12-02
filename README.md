@@ -125,11 +125,9 @@ We are actively looking for contributors! Whether you want to improve **GNOME Sh
 - **Open an issue or PR** — every bug report and feature idea helps.
 - **Share** it with friends on Ubuntu, Fedora, or Arch!
 
-### Buy Me a Coffee (UPI)
+### Buy Me a Coffee
 
-If **Coffee AI** saves you time while studying or coding, you can support the project via UPI:
-
-- **UPI ID:** `6382841307@kotakbank`
+If **Coffee AI** saves you time while studying or coding, you can support the project — see [**DONATE.md**](DONATE.md) for UPI details.
 
 <p align="center">
   <img src="docs/assets/donate-upi-qr.png" alt="Buy Me a Coffee UPI QR Code" width="180"/>
