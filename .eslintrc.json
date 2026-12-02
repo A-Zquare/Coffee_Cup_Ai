@@ -7,10 +7,13 @@
     "sourceType": "module"
   },
   "globals": {
-    "console": "readonly"
+    "console": "readonly",
+    "global": "readonly",
+    "imports": "readonly",
+    "logError": "readonly"
   },
   "rules": {
-    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^init$" }],
     "no-undef": "error",
     "eqeqeq": "error",
     "no-var": "error",
