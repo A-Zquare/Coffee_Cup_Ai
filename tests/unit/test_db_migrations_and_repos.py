@@ -26,7 +26,7 @@ def _setup_db(tmp_path: Path) -> SQLiteConnectionManager:
     manager = SQLiteConnectionManager(tmp_path / "assistant.db")
     runner = MigrationRunner(manager, MIGRATIONS_DIR)
     applied = runner.apply_pending()
-    assert applied == [1]
+    assert applied == [1, 2]
     return manager
 
 
@@ -35,7 +35,7 @@ def test_migration_idempotency_and_pragmas(tmp_path: Path) -> None:
     try:
         runner = MigrationRunner(manager, MIGRATIONS_DIR)
         assert runner.apply_pending() == []
-        assert runner.applied_versions() == [1]
+        assert runner.applied_versions() == [1, 2]
 
         conn = manager.get_connection()
         mode = conn.execute("PRAGMA journal_mode").fetchone()[0]

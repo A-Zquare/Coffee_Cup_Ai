@@ -14,6 +14,7 @@ from coffee_ai_panel.domain.models import (
     MessageRole,
     PromptMessage,
     SearchHit,
+    TodoItem,
 )
 
 
@@ -133,3 +134,29 @@ class SecretStoreProtocol(Protocol):
 
     def get_secret(self, name: str) -> str: ...
     def set_secret(self, name: str, value: str) -> None: ...
+
+
+class TodoRepoProtocol(Protocol):
+    """Persistence contract for todo items and reminder states."""
+
+    def create(
+        self,
+        title: str,
+        notes: str = "",
+        due_at_ms: int | None = None,
+        priority: str = "normal",
+    ) -> TodoItem: ...
+
+    def list_all(self, include_completed: bool = True) -> list[TodoItem]: ...
+    def list_due_unreminded(self, now_ms: int | None = None) -> list[TodoItem]: ...
+    def update(self, todo_id: int, title: str, notes: str, priority: str) -> None: ...
+    def set_completed(self, todo_id: int, completed: bool) -> None: ...
+    def mark_reminded(self, todo_id: int) -> None: ...
+    def delete(self, todo_id: int) -> None: ...
+
+
+class UserProfileRepoProtocol(Protocol):
+    """Key-value persistence contract for global user profile & privacy settings."""
+
+    def get(self, key: str, default: str = "") -> str: ...
+    def set(self, key: str, value: str) -> None: ...

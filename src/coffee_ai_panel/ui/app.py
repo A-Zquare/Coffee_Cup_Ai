@@ -14,7 +14,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio  # noqa: E402
+from gi.repository import Adw, Gio, GLib  # noqa: E402
 
 from coffee_ai_panel.application.memory import MemoryService  # noqa: E402
 from coffee_ai_panel.application.optimistic import OptimisticStateCoordinator  # noqa: E402
@@ -22,6 +22,7 @@ from coffee_ai_panel.application.services import (  # noqa: E402
     ChatService,
     ConversationService,
     SearchService,
+    TodoService,
 )
 from coffee_ai_panel.domain.exceptions import ProviderError, SecretNotFoundError  # noqa: E402
 from coffee_ai_panel.infrastructure.db import (  # noqa: E402
@@ -33,7 +34,12 @@ from coffee_ai_panel.infrastructure.db import (  # noqa: E402
     SQLiteSearchRepository,
     SQLiteSummaryRepository,
 )
+from coffee_ai_panel.infrastructure.db.repositories import (  # noqa: E402
+    SQLiteTodoRepository,
+    SQLiteUserProfileRepository,
+)
 from coffee_ai_panel.infrastructure.ipc import IPCServer  # noqa: E402
+from coffee_ai_panel.infrastructure.mcp.registry import MCPIntegrationRegistry  # noqa: E402
 from coffee_ai_panel.infrastructure.providers import create_provider  # noqa: E402
 from coffee_ai_panel.infrastructure.secrets import (  # noqa: E402
     SecretServiceStore,
@@ -130,9 +136,13 @@ class AssistantApplication(Adw.Application):
         sum_repo = SQLiteSummaryRepository(self._db_manager)
         mem_repo = SQLiteMemoryRepository(self._db_manager)
         search_repo = SQLiteSearchRepository(self._db_manager)
+        todo_repo = SQLiteTodoRepository(self._db_manager)
+        profile_repo = SQLiteUserProfileRepository(self._db_manager)
 
         optimistic = OptimisticStateCoordinator(conv_repo, msg_repo)
-        memory_svc = MemoryService(msg_repo, sum_repo, mem_repo)
+        memory_svc = MemoryService(msg_repo, sum_repo, mem_repo, profile_repo=profile_repo)
+        todo_svc = TodoService(todo_repo)
+        mcp_registry = MCPIntegrationRegistry(profile_repo=profile_repo)
         # Prefer GNOME Keyring; fall back to 0600 Fernet-encrypted file if Keyring is unavailable.
         fallback_secrets = (
             self._db_path.parent / "secrets.enc"
@@ -166,7 +176,13 @@ class AssistantApplication(Adw.Application):
 
         conv_svc = ConversationService(conv_repo, optimistic)
         search_svc = SearchService(search_repo)
-        self._chat_svc = ChatService(optimistic, memory_svc, provider, conv_repo)
+        self._chat_svc = ChatService(
+            optimistic, memory_svc, provider, conv_repo, mcp_registry=mcp_registry
+        )
+        self._chat_svc.redact_secrets_outbound = (
+            profile_repo.get("redact_secrets_outbound", "1") != "0"
+        )
+        self._todo_svc = todo_svc
 
         vm = AssistantViewModel(
             conv_svc,
@@ -177,10 +193,29 @@ class AssistantApplication(Adw.Application):
             on_configure_provider=self._configure_provider,
             on_check_secret=self._has_secret,
             on_delete_secret=self._delete_secret,
+            todo_service=todo_svc,
+            profile_repo=profile_repo,
+            mcp_registry=mcp_registry,
         )
         vm.props.active_provider_name = provider.name
         vm.props.active_model_name = provider.model
+        GLib.timeout_add_seconds(30, self._check_todo_reminders)
         return vm
+
+    def _check_todo_reminders(self) -> bool:
+        todo_svc = getattr(self, "_todo_svc", None)
+        if todo_svc is None:
+            return True
+        try:
+            for item in todo_svc.list_due_unreminded():
+                notif = Gio.Notification.new(f"Coffee Reminder: {item.title}")
+                if item.notes:
+                    notif.set_body(item.notes[:140])
+                self.send_notification(f"todo-{item.id}", notif)
+                todo_svc.mark_reminded(item.id)
+        except Exception as exc:
+            logging.getLogger(__name__).debug("Todo reminder check skipped: %s", exc)
+        return True
 
     def _load_provider_settings(self) -> tuple[str | None, str | None]:
         if not self._settings_path.is_file():

@@ -112,7 +112,7 @@ class MiniAIPanelLegacyExtension {
     }
 
     _anchorIfAssistant(win, animate = false) {
-        if (!win)
+        if (!win || win.get_transient_for())
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
@@ -150,7 +150,10 @@ class MiniAIPanelLegacyExtension {
                     return GLib.SOURCE_REMOVE;
                 }
                 const panelHeight = Main.panel.height || 28;
-                win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
+                const targetX = monitor.x + monitor.width - rect.width - 6;
+                const targetY = monitor.y + panelHeight + 6;
+                if (Math.abs(rect.x - targetX) > 2 || Math.abs(rect.y - targetY) > 2)
+                    win.move_frame(false, targetX, targetY);
                 if (!win.above)
                     win.make_above();
                 const actor = win.get_compositor_private();

@@ -86,7 +86,7 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     _anchorIfAssistant(win, animate = false) {
-        if (!win)
+        if (!win || win.get_transient_for())
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
@@ -100,36 +100,38 @@ export default class MiniAIPanelExtension extends Extension {
             Object.assign(initActor, {scale_x: 1.0, scale_y: 1.0, opacity: 0});
         }
         const unmId = win.connect('unmanaged', () => { alive = false; });
+        const cleanup = () => {
+            if (unmId) try { win.disconnect(unmId); } catch (_e) { /* already unmanaged */ }
+            return GLib.SOURCE_REMOVE;
+        };
         const place = () => {
             if (!alive || ++attempts > 15) {
-                if (initActor) initActor.opacity = 255;
-                return GLib.SOURCE_REMOVE;
+                if (initActor && alive) initActor.opacity = 255;
+                return cleanup();
             }
             try {
                 const monitor = Main.layoutManager.primaryMonitor;
-                if (!monitor)
-                    return GLib.SOURCE_REMOVE;
+                const actor = win.get_compositor_private();
+                if (!monitor || !actor) return GLib.SOURCE_CONTINUE;
                 const rect = win.get_frame_rect();
-                if (rect.width <= 0)
-                    return GLib.SOURCE_CONTINUE;
+                if (rect.width <= 0) return GLib.SOURCE_CONTINUE;
                 if (rect.width > 560) {
-                    const a = win.get_compositor_private();
-                    if (a) a.opacity = 255;
-                    return GLib.SOURCE_REMOVE;
+                    actor.opacity = 255;
+                    return cleanup();
                 }
-                const panelHeight = Main.panel.height || 28;
-                win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
+                const targetX = monitor.x + monitor.width - rect.width - 6;
+                const targetY = monitor.y + (Main.panel.height || 28) + 6;
+                if (Math.abs(rect.x - targetX) > 2 || Math.abs(rect.y - targetY) > 2)
+                    win.move_frame(false, targetX, targetY);
                 if (!win.above)
                     win.make_above();
-                const actor = win.get_compositor_private();
-                if (animate && actor) {
+                if (animate) {
                     actor.remove_all_transitions();
                     Object.assign(actor, {scale_x: 1.0, scale_y: 1.0, translation_y: 0, opacity: 0});
                     actor.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
                 }
-            } catch (_e) { return GLib.SOURCE_REMOVE; }
-            if (unmId) win.disconnect(unmId);
-            return GLib.SOURCE_REMOVE;
+            } catch (_e) { return cleanup(); }
+            return cleanup();
         };
         const tid = GLib.timeout_add(GLib.PRIORITY_HIGH, 16, () => {
             const cont = place();

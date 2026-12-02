@@ -10,6 +10,7 @@ from coffee_ai_panel.application.ports import (
     MemoryRepoProtocol,
     MessageRepoProtocol,
     SummaryRepoProtocol,
+    UserProfileRepoProtocol,
 )
 from coffee_ai_panel.domain.models import (
     ConversationSummary,
@@ -54,12 +55,38 @@ class MemoryService:
         memory_repo: MemoryRepoProtocol,
         budget: TokenBudget | None = None,
         auto_memory_enabled: bool = True,
+        profile_repo: UserProfileRepoProtocol | None = None,
     ) -> None:
         self._msg_repo = message_repo
         self._summary_repo = summary_repo
         self._memory_repo = memory_repo
+        self._profile_repo = profile_repo
         self._budget = budget or TokenBudget()
         self.auto_memory_enabled = auto_memory_enabled
+
+    def get_user_profile_summary(self) -> str:
+        """Return the global user summary shared across all chats."""
+        if self._profile_repo is not None:
+            saved = self._profile_repo.get("summary_memory", "").strip()
+            if saved:
+                return saved
+        memories = self._memory_repo.list_all(limit=12)
+        if not memories:
+            return ""
+        return "\n".join(f"- [{m.category}] {m.content}" for m in memories)
+
+    def set_user_profile_summary(self, text: str) -> None:
+        """Persist an edited global user summary."""
+        if self._profile_repo is not None:
+            self._profile_repo.set("summary_memory", text.strip())
+
+    def sync_profile_summary_from_memories(self) -> str:
+        """Rebuild the global user summary from current long-term memories."""
+        memories = self._memory_repo.list_all(limit=15)
+        summary = "\n".join(f"- [{m.category}] {m.content}" for m in memories)
+        if self._profile_repo is not None:
+            self._profile_repo.set("summary_memory", summary)
+        return summary
 
     @property
     def budget(self) -> TokenBudget:
@@ -73,6 +100,7 @@ class MemoryService:
         cached_messages: list[Message] | None = None,
         system_instructions: str = DEFAULT_SYSTEM_INSTRUCTIONS,
         max_context_tokens: int | None = None,
+        include_profile: bool = True,
     ) -> MemoryContext:
         """Build bounded prompt context from all three memory tiers."""
         effective_budget = (
@@ -90,6 +118,21 @@ class MemoryService:
         remaining_tokens = effective_budget.prompt_budget - estimate_tokens(system_instructions)
         remaining_tokens -= estimate_tokens(user_query)
         remaining_tokens = max(0, remaining_tokens)
+
+        profile_summary = ""
+        if include_profile and remaining_tokens > 0:
+            share_ok = (
+                self._profile_repo.get("share_profile_memory", "1") != "0"
+                if self._profile_repo is not None
+                else True
+            )
+            if share_ok:
+                raw_profile = self.get_user_profile_summary()
+                if raw_profile:
+                    prof_tok = estimate_tokens(raw_profile)
+                    if prof_tok <= min(remaining_tokens, 260):
+                        profile_summary = raw_profile
+                        remaining_tokens -= prof_tok
 
         retrieved_memories: list[LongTermMemory] = []
         mem_budget = min(remaining_tokens, effective_budget.max_memory_tokens)
@@ -152,6 +195,7 @@ class MemoryService:
         total_tokens = effective_budget.prompt_budget - max(0, remaining_tokens - used_msg_tokens)
         return MemoryContext(
             system_instructions=system_instructions,
+            user_profile_summary=profile_summary,
             retrieved_memories=retrieved_memories,
             summary_text=summary_text,
             working_messages=selected_msgs,
@@ -290,6 +334,8 @@ class MemoryService:
             )
             if len(stored) >= 3:
                 break
+        if stored:
+            self.sync_profile_summary_from_memories()
         return stored
 
     def list_memories(self, limit: int = 100, offset: int = 0) -> list[LongTermMemory]:

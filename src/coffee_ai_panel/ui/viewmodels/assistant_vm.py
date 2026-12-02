@@ -10,15 +10,25 @@ from typing import Any
 from gi.repository import GObject
 
 from coffee_ai_panel.application.memory import MemoryService
-from coffee_ai_panel.application.services import ChatService, ConversationService, SearchService
+from coffee_ai_panel.application.ports import UserProfileRepoProtocol
+from coffee_ai_panel.application.services import (
+    ChatService,
+    ConversationService,
+    SearchService,
+    TodoService,
+)
 from coffee_ai_panel.domain.models import (
     Conversation,
     ConversationBucket,
     LongTermMemory,
+    MCPIntegration,
     Message,
+    PrivacySettings,
     SearchHit,
+    TodoItem,
     get_provider_preset,
 )
+from coffee_ai_panel.infrastructure.mcp.registry import MCPIntegrationRegistry
 from coffee_ai_panel.ui.async_bridge import AsyncioGtkBridge
 
 PAGE_SIZE = 30
@@ -53,6 +63,9 @@ class AssistantViewModel(GObject.Object):
         on_configure_provider: Callable[[str, str | None, str | None], None] | None = None,
         on_check_secret: Callable[[str], bool] | None = None,
         on_delete_secret: Callable[[str], None] | None = None,
+        todo_service: TodoService | None = None,
+        profile_repo: UserProfileRepoProtocol | None = None,
+        mcp_registry: MCPIntegrationRegistry | None = None,
     ) -> None:
         super().__init__()
         self._conv_svc = conversation_service
@@ -60,6 +73,9 @@ class AssistantViewModel(GObject.Object):
         self._chat_svc = chat_service
         self._bridge = bridge
         self._memory_svc = memory_service
+        self._todo_svc = todo_service
+        self._profile_repo = profile_repo
+        self._mcp_registry = mcp_registry
         self._on_configure_provider = on_configure_provider
         self._on_check_secret = on_check_secret
         self._on_delete_secret = on_delete_secret
@@ -69,6 +85,7 @@ class AssistantViewModel(GObject.Object):
         self.search_hits: list[SearchHit] = []
         self.active_messages: list[Message] = []
         self.long_term_memories: list[LongTermMemory] = []
+        self.todos: list[TodoItem] = []
         self.has_more_recent = False
         self.has_more_old = False
         self._recent_limit = PAGE_SIZE
@@ -80,6 +97,7 @@ class AssistantViewModel(GObject.Object):
         self._on_token_callbacks: list[Callable[[str], None]] = []
         self._on_conversation_loaded: list[Callable[[list[Message]], None]] = []
         self._on_memories_changed: list[Callable[[], None]] = []
+        self._on_todos_changed: list[Callable[[], None]] = []
 
     def connect_lists_changed(self, cb: Callable[[], None]) -> None:
         """Register observer for conversation/search list updates."""
@@ -96,6 +114,16 @@ class AssistantViewModel(GObject.Object):
     def connect_memories_changed(self, cb: Callable[[], None]) -> None:
         """Register observer notified when long-term memories refresh."""
         self._on_memories_changed.append(cb)
+
+    def connect_todos_changed(self, cb: Callable[[], None]) -> None:
+        """Register observer notified when todo items refresh."""
+        self._on_todos_changed.append(cb)
+
+    def open_todos_panel(self) -> None:
+        """Switch to the Todos & Reminders panel and load items."""
+        self.props.active_tab = ConversationBucket.TODOS.value
+        self.props.dropdown_open = True
+        self.load_todos()
 
     def start_new_conversation(self) -> None:
         """Reset to a clean draft conversation without creating an empty Recent row."""
@@ -346,6 +374,12 @@ class AssistantViewModel(GObject.Object):
     def _apply_recent(self, items: list[Conversation]) -> None:
         self.has_more_recent = False
         self.recent_conversations = items[:RECENT_MAX_ITEMS]
+        active_id = int(self.props.active_conversation_id)
+        if active_id > 0:
+            for conv in self.recent_conversations:
+                if conv.id == active_id:
+                    self.props.active_conversation_title = conv.title
+                    break
         self._emit_lists_changed()
 
     def _apply_old(self, items: list[Conversation]) -> None:
@@ -387,3 +421,125 @@ class AssistantViewModel(GObject.Object):
     def _emit_lists_changed(self) -> None:
         for cb in self._on_lists_changed:
             cb()
+
+    def _emit_todos_changed(self) -> None:
+        for cb in self._on_todos_changed:
+            cb()
+
+    def load_todos(self) -> None:
+        if self._todo_svc is None:
+            return
+        svc = self._todo_svc
+
+        def _fetch() -> None:
+            items = svc.list_todos()
+            self._bridge.run_on_main(self._apply_todos, items)
+
+        self._bridge.submit(self._run_sync(_fetch))
+
+    def _apply_todos(self, items: list[TodoItem]) -> None:
+        self.todos = items
+        self._emit_todos_changed()
+
+    def add_todo(self, title: str, notes: str = "", due_at_ms: int | None = None) -> None:
+        if self._todo_svc is None or not title.strip():
+            return
+        svc = self._todo_svc
+
+        def _create() -> None:
+            svc.create_todo(title=title, notes=notes, due_at_ms=due_at_ms)
+            items = svc.list_todos()
+            self._bridge.run_on_main(self._apply_todos, items)
+
+        self._bridge.submit(self._run_sync(_create))
+
+    def toggle_todo(self, todo_id: int, completed: bool) -> None:
+        if self._todo_svc is None:
+            return
+        svc = self._todo_svc
+
+        def _toggle() -> None:
+            svc.set_completed(todo_id, completed)
+            items = svc.list_todos()
+            self._bridge.run_on_main(self._apply_todos, items)
+
+        self._bridge.submit(self._run_sync(_toggle))
+
+    def delete_todo(self, todo_id: int) -> None:
+        if self._todo_svc is None:
+            return
+        svc = self._todo_svc
+
+        def _del() -> None:
+            svc.delete_todo(todo_id)
+            items = svc.list_todos()
+            self._bridge.run_on_main(self._apply_todos, items)
+
+        self._bridge.submit(self._run_sync(_del))
+
+    def rewrite_todo_with_ai(self, todo_id: int, title: str, notes: str) -> None:
+        if self._todo_svc is None:
+            return
+        svc = self._todo_svc
+        provider = getattr(self._chat_svc, "_provider", None)
+        if provider is None:
+            return
+
+        async def _rewrite() -> None:
+            try:
+                await svc.rewrite_todo_with_ai(todo_id, title, notes, provider)
+                items = await asyncio.to_thread(svc.list_todos)
+                self._bridge.run_on_main(self._apply_todos, items)
+            except Exception as exc:
+                self._bridge.run_on_main(setattr, self.props, "error_text", str(exc))
+
+        self._bridge.submit(_rewrite())
+
+    def get_profile_summary(self) -> str:
+        if self._memory_svc is None:
+            return ""
+        return self._memory_svc.get_user_profile_summary()
+
+    def save_profile_summary(self, text: str) -> None:
+        if self._memory_svc is not None:
+            self._memory_svc.set_user_profile_summary(text)
+
+    def get_privacy_settings(self) -> PrivacySettings:
+        if self._profile_repo is None:
+            return PrivacySettings(
+                share_profile_memory=True,
+                redact_secrets_outbound=bool(self._chat_svc.redact_secrets_outbound),
+                private_chat_mode=bool(self._chat_svc.private_chat_mode),
+            )
+        return PrivacySettings(
+            share_profile_memory=self._profile_repo.get("share_profile_memory", "1") != "0",
+            redact_secrets_outbound=self._profile_repo.get("redact_secrets_outbound", "1") != "0",
+            private_chat_mode=bool(self._chat_svc.private_chat_mode),
+        )
+
+    def set_privacy_settings(
+        self, share_profile: bool, redact_secrets: bool, private_mode: bool
+    ) -> None:
+        self._chat_svc.redact_secrets_outbound = redact_secrets
+        self._chat_svc.private_chat_mode = private_mode
+        if self._profile_repo is not None:
+            self._profile_repo.set("share_profile_memory", "1" if share_profile else "0")
+            self._profile_repo.set("redact_secrets_outbound", "1" if redact_secrets else "0")
+
+    def list_integrations(self) -> list[MCPIntegration]:
+        if self._mcp_registry is None:
+            return []
+        return self._mcp_registry.list_integrations()
+
+    def set_integration_enabled(self, integration_id: str, enabled: bool) -> None:
+        if self._mcp_registry is not None:
+            self._mcp_registry.set_enabled(integration_id, enabled)
+
+    def get_allowed_dir(self) -> str:
+        if self._mcp_registry is None:
+            return ""
+        return self._mcp_registry.get_allowed_dir()
+
+    def set_allowed_dir(self, folder_path: str) -> None:
+        if self._mcp_registry is not None:
+            self._mcp_registry.set_allowed_dir(folder_path)

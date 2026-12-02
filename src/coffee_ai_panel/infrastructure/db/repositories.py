@@ -14,6 +14,7 @@ from coffee_ai_panel.domain.models import (
     MessageRole,
     SearchHit,
     SyncStatus,
+    TodoItem,
 )
 from coffee_ai_panel.infrastructure.db.connection import SQLiteConnectionManager
 
@@ -612,3 +613,142 @@ class SQLiteSearchRepository:
 
         hits.sort(key=lambda h: (h.rank, -h.created_at_ms))
         return hits[:limit]
+
+
+class SQLiteTodoRepository:
+    """SQLite persistence for todo tasks and reminder notifications."""
+
+    def __init__(self, manager: SQLiteConnectionManager) -> None:
+        self._manager = manager
+
+    def create(
+        self,
+        title: str,
+        notes: str = "",
+        due_at_ms: int | None = None,
+        priority: str = "normal",
+    ) -> TodoItem:
+        clean_title = title.strip()
+        if not clean_title:
+            raise ValueError("Todo title cannot be empty.")
+        now = _now_ms()
+        conn = self._manager.get_connection()
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO todos
+                    (title, notes, due_at_ms, reminded, completed, priority,
+                     created_at_ms, updated_at_ms)
+                VALUES (?, ?, ?, 0, 0, ?, ?, ?)
+                """,
+                (clean_title, notes.strip(), due_at_ms, priority, now, now),
+            )
+        todo_id = int(cur.lastrowid or 0)
+        return TodoItem(
+            id=todo_id,
+            title=clean_title,
+            notes=notes.strip(),
+            due_at_ms=due_at_ms,
+            reminded=False,
+            completed=False,
+            priority=priority,
+            created_at_ms=now,
+            updated_at_ms=now,
+        )
+
+    def list_all(self, include_completed: bool = True) -> list[TodoItem]:
+        conn = self._manager.get_connection()
+        sql = (
+            "SELECT id, title, notes, due_at_ms, reminded, completed, priority, "
+            "created_at_ms, updated_at_ms FROM todos "
+        )
+        if not include_completed:
+            sql += "WHERE completed = 0 "
+        sql += "ORDER BY completed ASC, COALESCE(due_at_ms, 9999999999999) ASC, id DESC"
+        rows = conn.execute(sql).fetchall()
+        return [self._row_to_todo(r) for r in rows]
+
+    def list_due_unreminded(self, now_ms: int | None = None) -> list[TodoItem]:
+        now = _now_ms() if now_ms is None else now_ms
+        conn = self._manager.get_connection()
+        rows = conn.execute(
+            """
+            SELECT id, title, notes, due_at_ms, reminded, completed, priority,
+                   created_at_ms, updated_at_ms
+            FROM todos
+            WHERE completed = 0 AND reminded = 0 AND due_at_ms IS NOT NULL AND due_at_ms <= ?
+            ORDER BY due_at_ms ASC
+            """,
+            (now,),
+        ).fetchall()
+        return [self._row_to_todo(r) for r in rows]
+
+    def update(self, todo_id: int, title: str, notes: str, priority: str) -> None:
+        conn = self._manager.get_connection()
+        with conn:
+            conn.execute(
+                "UPDATE todos SET title = ?, notes = ?, priority = ?, updated_at_ms = ? "
+                "WHERE id = ?",
+                (title.strip(), notes.strip(), priority, _now_ms(), todo_id),
+            )
+
+    def set_completed(self, todo_id: int, completed: bool) -> None:
+        conn = self._manager.get_connection()
+        with conn:
+            conn.execute(
+                "UPDATE todos SET completed = ?, updated_at_ms = ? WHERE id = ?",
+                (1 if completed else 0, _now_ms(), todo_id),
+            )
+
+    def mark_reminded(self, todo_id: int) -> None:
+        conn = self._manager.get_connection()
+        with conn:
+            conn.execute(
+                "UPDATE todos SET reminded = 1, updated_at_ms = ? WHERE id = ?",
+                (_now_ms(), todo_id),
+            )
+
+    def delete(self, todo_id: int) -> None:
+        conn = self._manager.get_connection()
+        with conn:
+            conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
+
+    @staticmethod
+    def _row_to_todo(row: sqlite3.Row) -> TodoItem:
+        return TodoItem(
+            id=int(row["id"]),
+            title=str(row["title"]),
+            notes=str(row["notes"]),
+            due_at_ms=int(row["due_at_ms"]) if row["due_at_ms"] is not None else None,
+            reminded=bool(row["reminded"]),
+            completed=bool(row["completed"]),
+            priority=str(row["priority"]),
+            created_at_ms=int(row["created_at_ms"]),
+            updated_at_ms=int(row["updated_at_ms"]),
+        )
+
+
+class SQLiteUserProfileRepository:
+    """SQLite key-value store for global user summary memory and privacy preferences."""
+
+    def __init__(self, manager: SQLiteConnectionManager) -> None:
+        self._manager = manager
+
+    def get(self, key: str, default: str = "") -> str:
+        conn = self._manager.get_connection()
+        row = conn.execute("SELECT value FROM user_profile WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row is not None else default
+
+    def set(self, key: str, value: str) -> None:
+        conn = self._manager.get_connection()
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO user_profile (key, value, updated_at_ms)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at_ms = excluded.updated_at_ms
+                """,
+                (key, value, _now_ms()),
+            )

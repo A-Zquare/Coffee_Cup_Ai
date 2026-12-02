@@ -72,6 +72,9 @@ flatpak uninstall io.github.coffe-cup-ai
 - ☕ **Animated Coffee Pet & Pouring Loader:** 24 FPS Cairo companion (`CoffeePetWidget` + `CoffeePourLoader`) with 0% CPU when hidden.
 - 🔐 **Bring Your Own API Key (Encrypted Local Vault):** Inline first-run setup for **Groq**, **NVIDIA NIM**, **Google Gemini**, and **OpenAI** — no OS keyring password prompts.
 - 📝 **Structured Markdown Output:** Renders tables (`Gtk.Grid`), code blocks, headings, and lists cleanly with 1-click Copy.
+- ✅ **Todos, Reminders & AI Rewrite:** Built-in **Todos** tab with desktop notification reminders and 1-click AI task rewriting.
+- 🧩 **MCP Integrations:** Opt-in **File Manager MCP** (folder-scoped) and **Network Search MCP** configurable in Settings.
+- 🛡️ **Secure Data Interchange:** Outbound API key/secret redaction, Private Chat mode, and editable **About You** summary memory shared across chats.
 - 🧠 **Memory-Optimized Core:** Bounded `httpx.AsyncClient` connection pool, SQLite WAL with `cache_size=-2000` + `PRAGMA shrink_memory`, `malloc_trim(0)` on hide, and capped visible message widgets.
 - 🔍 **3-Tier Memory & FTS5 Search:** Working memory, conversation summaries, and SQLite FTS5 full-text search across **Recent** (last 6), **Chats** (all history), and **Search**.
 
@@ -103,12 +106,16 @@ src/coffee_ai_panel/
 ├── domain/           # Pure dataclasses, enums, TokenBudget, PROVIDER_CATALOG, exceptions
 ├── application/      # Use-case services, 3-tier MemoryService, OptimisticStateCoordinator, ports
 ├── infrastructure/
-│   ├── db/           # SQLite WAL connection manager, migrations, FTS5 repositories
+│   ├── db/           # SQLite WAL connection manager, migrations, FTS5, Todo & Profile repos
+│   ├── mcp/          # Scoped MCP integration registry (File Manager, Network Search)
 │   ├── providers/    # Pooled HTTPX SSE adapters (Groq, NVIDIA NIM, Gemini, OpenAI)
 │   ├── secrets/      # 0600 Fernet encrypted local vault + log redaction
 │   └── ipc/          # Async Unix domain socket server/client (--toggle, hide, quit)
 └── ui/
-    ├── window.py     # GTK4/Libadwaita AI panel, Markdown table/code renderer, rename/delete
+    ├── window.py     # Main GTK4/Libadwaita AI panel shell & tab stack
+    ├── widgets/      # Structured Markdown-to-GTK4 renderer (markdown_view.py)
+    ├── dialogs/      # Tabbed Settings & Buy Me a Coffee dialogs
+    ├── panels/       # Todo & Reminder panel with AI rewrite (todo_panel.py)
     ├── coffee_pet.py # Cairo CoffeePetWidget & CoffeePourLoader animations
     └── tray.py       # DBus StatusNotifierItem fallback for non-GNOME Linux desktops
 extension/            # GNOME Shell 42–44 (legacy) & 45–47 (ESM) top-panel extensions

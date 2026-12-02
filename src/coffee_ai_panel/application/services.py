@@ -7,19 +7,25 @@ import logging
 import time
 from collections.abc import Callable
 
+from typing import Any
+
 from coffee_ai_panel.application.memory import MemoryService
 from coffee_ai_panel.application.optimistic import OptimisticStateCoordinator
 from coffee_ai_panel.application.ports import (
     AIProviderProtocol,
     ConversationRepoProtocol,
     SearchRepoProtocol,
+    TodoRepoProtocol,
 )
+from coffee_ai_panel.application.privacy import redact_outbound_secrets
 from coffee_ai_panel.domain.models import (
     Conversation,
     Message,
     MessageRole,
+    PromptMessage,
     SearchHit,
     SyncStatus,
+    TodoItem,
 )
 
 RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000  # 7 days
@@ -121,11 +127,15 @@ class ChatService:
         memory_service: MemoryService,
         provider: AIProviderProtocol,
         conversation_repo: ConversationRepoProtocol,
+        mcp_registry: Any = None,
     ) -> None:
         self._optimistic = optimistic
         self._memory = memory_service
         self._provider = provider
         self._conv_repo = conversation_repo
+        self._mcp_registry = mcp_registry
+        self.redact_secrets_outbound: bool = True
+        self.private_chat_mode: bool = False
 
     def set_provider(self, provider: AIProviderProtocol) -> None:
         """Switch active AI provider adapter."""
@@ -145,7 +155,8 @@ class ChatService:
 
         conv_task: asyncio.Task[Conversation] | None = None
         if conversation_id is None:
-            title = clean_text[:48] + ("..." if len(clean_text) > 48 else "")
+            single_line = " ".join(clean_text.split())
+            title = single_line[:48] + ("..." if len(single_line) > 48 else "")
             conv, conv_task = self._optimistic.create_conversation_optimistic(title=title)
             active_id = conv.id
             if on_conversation_ready is not None:
@@ -154,14 +165,28 @@ class ChatService:
             active_id = self._optimistic.resolve_conversation_id(conversation_id)
 
         cached = self._optimistic.load_working_messages(active_id)
+        outbound_text = (
+            redact_outbound_secrets(clean_text)[0]
+            if self.redact_secrets_outbound
+            else clean_text
+        )
+        if self._mcp_registry is not None:
+            try:
+                tool_ctx = await self._mcp_registry.gather_tool_context(outbound_text)
+                if tool_ctx:
+                    outbound_text = f"{outbound_text}\n\n{tool_ctx}"
+            except Exception as exc:
+                logging.getLogger(__name__).debug("MCP tool context skipped: %s", exc)
+
         context = await asyncio.to_thread(
             self._memory.build_context,
             active_id,
-            clean_text,
+            outbound_text,
             cached,
             max_context_tokens=self._provider.capabilities().context_length,
+            include_profile=not self.private_chat_mode,
         )
-        prompt_messages = context.to_prompt_messages(clean_text)
+        prompt_messages = context.to_prompt_messages(outbound_text)
 
         _, user_msg_task = self._optimistic.append_message_optimistic(
             conversation_id=active_id,
@@ -170,9 +195,10 @@ class ChatService:
             parent_task=conv_task,
         )
 
-        # Auto-title first-turn conversations that used the default placeholder.
+        # Auto-title first-turn conversations with a clean single-line placeholder.
         if active_id > 0 and not cached:
-            new_title = clean_text[:48] + ("..." if len(clean_text) > 48 else "")
+            single_line = " ".join(clean_text.split())
+            new_title = single_line[:48] + ("..." if len(single_line) > 48 else "")
             await asyncio.to_thread(self._conv_repo.rename, active_id, new_title)
             for conv_item in self._optimistic.state.recent_conversations:
                 if conv_item.id == active_id:
@@ -203,22 +229,124 @@ class ChatService:
         )
         saved_assistant_msg = await assistant_msg_task
 
-        await asyncio.to_thread(
-            self._memory.extract_and_store_memories,
-            clean_text,
-            saved_user_msg.id,
-        )
-        try:
-            await self._memory.extract_memories_with_ai(
+        if not cached and assistant_text.strip():
+            try:
+                title_prompt = [
+                    PromptMessage(
+                        role=MessageRole.SYSTEM,
+                        content=(
+                            "Generate a concise 3 to 5 word title for this conversation. "
+                            "Reply with ONLY the title, no quotes, no markdown, one line."
+                        ),
+                    ),
+                    PromptMessage(
+                        role=MessageRole.USER,
+                        content=f"User: {clean_text[:300]}\nAssistant: {assistant_text[:300]}",
+                    ),
+                ]
+                raw_title = await self._provider.complete_chat(title_prompt)
+                ai_title = " ".join(raw_title.strip().strip("\"'`").split())[:48]
+                if ai_title:
+                    await asyncio.to_thread(self._conv_repo.rename, resolved_conv_id, ai_title)
+                    for conv_item in self._optimistic.state.recent_conversations:
+                        if conv_item.id == resolved_conv_id:
+                            conv_item.title = ai_title
+                            break
+            except Exception as exc:
+                logging.getLogger(__name__).debug("AI title generation skipped: %s", exc)
+
+        if not self.private_chat_mode:
+            await asyncio.to_thread(
+                self._memory.extract_and_store_memories,
                 clean_text,
-                assistant_text,
                 saved_user_msg.id,
-                self._provider,
             )
-        except Exception as exc:
-            logging.getLogger(__name__).debug("Background AI memory extraction skipped: %s", exc)
+            try:
+                await self._memory.extract_memories_with_ai(
+                    clean_text,
+                    assistant_text,
+                    saved_user_msg.id,
+                    self._provider,
+                )
+            except Exception as exc:
+                logging.getLogger(__name__).debug(
+                    "Background AI memory extraction skipped: %s", exc
+                )
         try:
             await self._memory.maybe_refresh_summary(resolved_conv_id, self._provider)
         except Exception as exc:
             logging.getLogger(__name__).debug("Background summary refresh skipped: %s", exc)
         return saved_assistant_msg
+
+
+class TodoService:
+    """Manage todo items, reminder notifications, and AI-assisted task rewriting."""
+
+    def __init__(self, repo: TodoRepoProtocol) -> None:
+        self._repo = repo
+
+    def create_todo(
+        self,
+        title: str,
+        notes: str = "",
+        due_at_ms: int | None = None,
+        priority: str = "normal",
+    ) -> TodoItem:
+        return self._repo.create(title=title, notes=notes, due_at_ms=due_at_ms, priority=priority)
+
+    def list_todos(self, include_completed: bool = True) -> list[TodoItem]:
+        return self._repo.list_all(include_completed=include_completed)
+
+    def list_due_unreminded(self) -> list[TodoItem]:
+        return self._repo.list_due_unreminded()
+
+    def set_completed(self, todo_id: int, completed: bool) -> None:
+        self._repo.set_completed(todo_id, completed)
+
+    def mark_reminded(self, todo_id: int) -> None:
+        self._repo.mark_reminded(todo_id)
+
+    def delete_todo(self, todo_id: int) -> None:
+        self._repo.delete(todo_id)
+
+    async def rewrite_todo_with_ai(
+        self,
+        todo_id: int,
+        raw_title: str,
+        raw_notes: str,
+        provider: AIProviderProtocol,
+    ) -> TodoItem:
+        """Ask AI to rewrite a rough todo into a crisp title and actionable steps."""
+        prompt = [
+            PromptMessage(
+                role=MessageRole.SYSTEM,
+                content=(
+                    "Rewrite the user's rough task into a clear, concise todo title and short "
+                    "actionable sub-steps. Reply strictly in the format:\n"
+                    "TITLE: <short clear title>\n"
+                    "NOTES: <1-3 concise bullet points>"
+                ),
+            ),
+            PromptMessage(
+                role=MessageRole.USER,
+                content=f"Task: {raw_title}\nNotes: {raw_notes}",
+            ),
+        ]
+        raw = (await provider.complete_chat(prompt)).strip()
+        new_title = raw_title.strip()
+        new_notes = raw_notes.strip()
+        if "TITLE:" in raw:
+            lines = raw.splitlines()
+            title_line = next((ln for ln in lines if ln.startswith("TITLE:")), "")
+            if title_line:
+                new_title = title_line.split("TITLE:", 1)[1].strip() or new_title
+            if "NOTES:" in raw:
+                new_notes = raw.split("NOTES:", 1)[1].strip()
+        elif raw:
+            new_title = raw.splitlines()[0].strip()[:80]
+            new_notes = "\n".join(raw.splitlines()[1:]).strip()
+        self._repo.update(todo_id, new_title, new_notes, "normal")
+        for item in self._repo.list_all():
+            if item.id == todo_id:
+                return item
+        return TodoItem(id=todo_id, title=new_title, notes=new_notes)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import gettext
-import html
 import re
 from pathlib import Path
 from typing import Any
@@ -23,7 +22,14 @@ from coffee_ai_panel.domain.models import (  # noqa: E402
     get_provider_preset,
 )
 from coffee_ai_panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader  # noqa: E402
+from coffee_ai_panel.ui.dialogs.donate_dialog import build_donate_dialog  # noqa: E402
+from coffee_ai_panel.ui.dialogs.settings_dialog import build_settings_dialog  # noqa: E402
+from coffee_ai_panel.ui.panels.todo_panel import TodoPanel  # noqa: E402
 from coffee_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
+from coffee_ai_panel.ui.widgets.markdown_view import (  # noqa: E402
+    _populate_structured_body,
+    _to_safe_pango,
+)
 
 _ = gettext.gettext
 _CSS_LOADED = False
@@ -33,127 +39,6 @@ _UPI_ID = "adithyen@kotakbank"
 _REPO_URL = "https://github.com/A-Zquare/Coffee_Cup_Ai"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
 MAX_VISIBLE_MESSAGES = 50
-
-_CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
-_BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+)\*\*")
-_HEADING_RE = re.compile(r"^#{1,4}\s+(.+)$")
-_BULLET_RE = re.compile(r"^\s*[-*]\s+(.+)$")
-
-
-def _to_safe_pango(text: str) -> str:
-    """Convert markdown prose (headings, bullets, **bold**, `code`) to escaped Pango."""
-    lines_out: list[str] = []
-    for raw_line in text.splitlines():
-        h_match = _HEADING_RE.match(raw_line)
-        if h_match:
-            inner = html.escape(h_match.group(1), quote=False)
-            inner = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", inner)
-            inner = _BOLD_SPAN_RE.sub(r"\1", inner)
-            lines_out.append(f"<b>{inner}</b>")
-            continue
-        b_match = _BULLET_RE.match(raw_line)
-        prefix = "  •  " if b_match else ""
-        content = b_match.group(1) if b_match else raw_line
-        escaped = html.escape(content, quote=False)
-        escaped = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", escaped)
-        escaped = _BOLD_SPAN_RE.sub(r"<b>\1</b>", escaped)
-        lines_out.append(f"{prefix}{escaped}")
-    return "\n".join(lines_out)
-
-
-def _is_table_sep(line: str) -> bool:
-    stripped = line.strip()
-    if "|" not in stripped:
-        return False
-    cleaned = stripped.strip("|").replace("|", "").replace("-", "").replace(":", "").strip()
-    return cleaned == "" and "-" in stripped
-
-
-def _parse_table_row(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
-
-
-def _populate_structured_body(container: Gtk.Box, text: str) -> None:
-    """Render prose, fenced code blocks, and markdown tables as structured GTK4 widgets."""
-    lines = text.splitlines()
-    idx = 0
-    prose_buf: list[str] = []
-
-    def _flush_prose() -> None:
-        if not prose_buf:
-            return
-        chunk = "\n".join(prose_buf).strip("\n")
-        prose_buf.clear()
-        if not chunk:
-            return
-        lbl = Gtk.Label(xalign=0)
-        lbl.set_wrap(True)
-        lbl.set_wrap_mode(2)
-        lbl.set_selectable(True)
-        lbl.set_max_width_chars(52)
-        lbl.set_markup(_to_safe_pango(chunk))
-        container.append(lbl)
-
-    while idx < len(lines):
-        line = lines[idx]
-        if line.strip().startswith("```"):
-            _flush_prose()
-            idx += 1
-            code_lines: list[str] = []
-            while idx < len(lines) and not lines[idx].strip().startswith("```"):
-                code_lines.append(lines[idx])
-                idx += 1
-            if idx < len(lines):
-                idx += 1
-            code_lbl = Gtk.Label(label="\n".join(code_lines), xalign=0)
-            code_lbl.set_wrap(True)
-            code_lbl.set_wrap_mode(2)
-            code_lbl.set_selectable(True)
-            code_lbl.set_max_width_chars(52)
-            code_lbl.add_css_class("mini-ai-code-block")
-            container.append(code_lbl)
-            continue
-
-        if "|" in line and idx + 1 < len(lines) and _is_table_sep(lines[idx + 1]):
-            _flush_prose()
-            headers = _parse_table_row(line)
-            idx += 2
-            rows: list[list[str]] = []
-            while idx < len(lines) and "|" in lines[idx] and lines[idx].strip():
-                rows.append(_parse_table_row(lines[idx]))
-                idx += 1
-
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-            card.add_css_class("mini-ai-table-card")
-            grid = Gtk.Grid(column_spacing=12, row_spacing=6)
-            for col_i, h_text in enumerate(headers):
-                hlbl = Gtk.Label(xalign=0)
-                hlbl.set_wrap(True)
-                hlbl.set_wrap_mode(2)
-                hlbl.set_selectable(True)
-                hlbl.set_max_width_chars(18)
-                hlbl.add_css_class("mini-ai-table-header")
-                hlbl.set_markup(_to_safe_pango(h_text))
-                grid.attach(hlbl, col_i, 0, 1, 1)
-            for row_i, row_cells in enumerate(rows, start=1):
-                for col_i in range(len(headers)):
-                    cell_text = row_cells[col_i] if col_i < len(row_cells) else ""
-                    clbl = Gtk.Label(xalign=0, yalign=0)
-                    clbl.set_wrap(True)
-                    clbl.set_wrap_mode(2)
-                    clbl.set_selectable(True)
-                    clbl.set_max_width_chars(24)
-                    clbl.add_css_class("mini-ai-table-cell")
-                    clbl.set_markup(_to_safe_pango(cell_text))
-                    grid.attach(clbl, col_i, row_i, 1, 1)
-            card.append(grid)
-            container.append(card)
-            continue
-
-        prose_buf.append(line)
-        idx += 1
-
-    _flush_prose()
 
 
 def load_css_once() -> None:
@@ -213,8 +98,7 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         self._build_header(shell)
         self._build_action_bar(shell)
-        self._build_dropdown_panel(shell)
-        self._build_chat_area(shell)
+        self._build_main_stack(shell)
         self._build_composer(shell)
         self._install_shortcuts()
         self._bind_view_model()
@@ -239,6 +123,8 @@ class AssistantWindow(Adw.ApplicationWindow):
 
         self._title_label = Gtk.Label(label=_("Coffee"), xalign=0)
         self._title_label.add_css_class("mini-ai-title")
+        self._title_label.set_single_line_mode(True)
+        self._title_label.set_max_width_chars(28)
         self._title_label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
 
         self.model_pill_button = Gtk.Button(label=self._ready_subtitle())
@@ -302,6 +188,11 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.old_button.set_tooltip_text(_("Show all chat history"))
         self.old_button.connect("clicked", self._on_old_clicked)
 
+        self.todos_button = Gtk.Button(label=_("Todos"))
+        self.todos_button.add_css_class("mini-ai-tab-button")
+        self.todos_button.set_tooltip_text(_("Tasks, reminders & AI rewrite"))
+        self.todos_button.connect("clicked", self._on_todos_clicked)
+
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
 
@@ -319,6 +210,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.new_button,
             self.recent_button,
             self.old_button,
+            self.todos_button,
             spacer,
             self.search_button,
             self.delete_chat_button,
@@ -334,21 +226,18 @@ class AssistantWindow(Adw.ApplicationWindow):
         else:
             self._vm.start_new_conversation()
 
-    def _build_dropdown_panel(self, root: Gtk.Box) -> None:
-        self.dropdown_revealer = Gtk.Revealer()
-        self.dropdown_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.add_css_class("mini-ai-dropdown-panel")
-        self.dropdown_revealer.set_child(box)
-
-        self.dropdown_stack = Gtk.Stack()
-        self.dropdown_stack.set_vhomogeneous(False)
+    def _build_main_stack(self, root: Gtk.Box) -> None:
+        self.main_stack = Gtk.Stack()
+        self.main_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.main_stack.set_transition_duration(140)
+        self.main_stack.set_vexpand(True)
+        self.main_stack.set_hexpand(True)
 
         self.recent_list = self._make_scrolled_list()
         self.old_list = self._make_scrolled_list()
 
-        search_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        search_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        search_box.add_css_class("mini-ai-dropdown-panel")
         self.search_entry = Gtk.SearchEntry()
         self.search_entry.set_property("placeholder-text", _("Search messages and memories..."))
         self.search_entry.connect("search-changed", self._on_search_changed)
@@ -356,25 +245,28 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.search_list = self._make_scrolled_list()
         search_box.append(self.search_list["scroll"])
 
-        self.dropdown_stack.add_named(self.recent_list["scroll"], ConversationBucket.RECENT.value)
-        self.dropdown_stack.add_named(self.old_list["scroll"], ConversationBucket.OLD.value)
-        self.dropdown_stack.add_named(search_box, ConversationBucket.SEARCH.value)
+        self._build_chat_area(self.main_stack)
+        self.todo_panel = TodoPanel(self._vm)
+        self.main_stack.add_named(self.recent_list["scroll"], ConversationBucket.RECENT.value)
+        self.main_stack.add_named(self.old_list["scroll"], ConversationBucket.OLD.value)
+        self.main_stack.add_named(search_box, ConversationBucket.SEARCH.value)
+        self.main_stack.add_named(self.todo_panel, ConversationBucket.TODOS.value)
+        self.main_stack.set_visible_child_name("chat")
 
-        box.append(self.dropdown_stack)
-        root.append(self.dropdown_revealer)
+        root.append(self.main_stack)
 
     @staticmethod
     def _make_scrolled_list() -> dict[str, Any]:
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_height(150)
-        scroll.set_max_content_height(240)
+        scroll.set_vexpand(True)
+        scroll.add_css_class("mini-ai-dropdown-panel")
         listbox = Gtk.ListBox()
         listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         scroll.set_child(listbox)
         return {"scroll": scroll, "list": listbox}
 
-    def _build_chat_area(self, root: Gtk.Box) -> None:
+    def _build_chat_area(self, stack: Gtk.Stack) -> None:
         self.chat_scroll = Gtk.ScrolledWindow()
         self.chat_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.chat_scroll.set_vexpand(True)
@@ -393,7 +285,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         if adj is not None:
             adj.connect("notify::upper", self._on_chat_upper_changed)
             adj.connect("notify::page-size", self._on_chat_upper_changed)
-        root.append(self.chat_scroll)
+        stack.add_named(self.chat_scroll, "chat")
 
     def _build_onboarding_card(self) -> Gtk.Box:
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -538,6 +430,12 @@ class AssistantWindow(Adw.ApplicationWindow):
         else:
             self._vm.open_old_panel()
 
+    def _on_todos_clicked(self, _btn: Gtk.Button) -> None:
+        if self._is_open_on(ConversationBucket.TODOS):
+            self._vm.close_dropdown()
+        else:
+            self._vm.open_todos_panel()
+
     def _open_search_tab(self) -> None:
         if not self.search_entry.get_text().strip():
             self._vm.props.search_query = ""
@@ -648,263 +546,15 @@ class AssistantWindow(Adw.ApplicationWindow):
     # Settings & Memory Review Dialog
     def _open_settings_dialog(self) -> None:
         if self._settings_dialog is None:
-            dialog = Adw.Window(
-                title=_("Settings"),
-                transient_for=self,
-                modal=False,
-                resizable=False,
+            dialog, mem_list, refresh_fn = build_settings_dialog(
+                parent=self,
+                vm=self._vm,
+                repo_url=_REPO_URL,
+                on_open_donate=self._open_donate_dialog,
+                on_quit=self._on_quit_clicked,
             )
-            dialog.set_default_size(400, 490)
-            dialog.connect("close-request", lambda d: d.set_visible(False) or True)
-
-            toast_overlay = Adw.ToastOverlay()
-            dialog.set_content(toast_overlay)
-
-            outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-            toast_overlay.set_child(outer)
-
-            stack = Gtk.Stack()
-            stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-            stack.set_vexpand(True)
-
-            switcher = Gtk.StackSwitcher()
-            switcher.set_stack(stack)
-
-            header = Adw.HeaderBar()
-            header.set_title_widget(switcher)
-            outer.append(header)
-            outer.append(stack)
-
-            def _make_tab_page() -> tuple[Gtk.ScrolledWindow, Gtk.Box]:
-                scroll = Gtk.ScrolledWindow()
-                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-                scroll.set_vexpand(True)
-                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-                for setter in (
-                    box.set_margin_top,
-                    box.set_margin_bottom,
-                    box.set_margin_start,
-                    box.set_margin_end,
-                ):
-                    setter(12)
-                scroll.set_child(box)
-                return scroll, box
-
-            provider_scroll, provider_page = _make_tab_page()
-            memory_scroll, memory_page = _make_tab_page()
-            stack.add_titled(provider_scroll, "provider", _("Provider & Key"))
-            stack.add_titled(memory_scroll, "memory", _("Memory & App"))
-
-            provider_labels = [preset.display_name for preset in PROVIDER_CATALOG]
-            provider_combo = Gtk.DropDown.new_from_strings(provider_labels)
-
-            hint_label = Gtk.Label(xalign=0)
-            hint_label.add_css_class("mini-ai-row-subtitle")
-            hint_label.set_wrap(True)
-
-            model_combo = Gtk.DropDown.new_from_strings([])
-            model_entry = Gtk.Entry()
-            model_entry.set_placeholder_text(_("Model ID (e.g. llama-3.1-8b-instant)"))
-
-            key_status_label = Gtk.Label(xalign=0)
-            key_status_label.add_css_class("mini-ai-row-subtitle")
-
-            key_entry = Gtk.Entry()
-            key_entry.set_property("placeholder-text", _("Enter API Key"))
-
-            syncing_ui = False
-            current_models: list[str] = []
-
-            def _update_key_status(provider_name: str) -> None:
-                if self._vm.has_provider_secret(provider_name):
-                    key_status_label.set_text(_("✓ API Key Saved (encrypted & active)"))
-                    key_status_label.add_css_class("mini-ai-security-note")
-                    key_entry.set_property(
-                        "placeholder-text",
-                        _("••••••••••••  (saved — paste new key to replace)"),
-                    )
-                else:
-                    key_status_label.set_text(_("API key status: Not set — paste your key below"))
-                    key_status_label.remove_css_class("mini-ai-security-note")
-                    key_entry.set_property("placeholder-text", _("Paste API Key"))
-
-            def _sync_provider_widgets(use_vm_model: bool) -> None:
-                nonlocal syncing_ui, current_models
-                syncing_ui = True
-                try:
-                    idx = provider_combo.get_selected()
-                    provider_name = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
-                    preset = get_provider_preset(provider_name)
-                    if preset is not None:
-                        hint_label.set_text(preset.free_tier_hint)
-                        current_models = list(preset.models)
-                        model_combo.set_model(Gtk.StringList.new(current_models))
-                        active_model = str(self._vm.props.active_model_name)
-                        target_model = (
-                            active_model
-                            if use_vm_model and active_model in current_models
-                            else preset.default_model
-                        )
-                        if (
-                            use_vm_model
-                            and active_model
-                            and preset.name == str(self._vm.props.active_provider_name)
-                        ):
-                            target_model = active_model
-                        if target_model in current_models:
-                            model_combo.set_selected(current_models.index(target_model))
-                        model_entry.set_text(target_model)
-                    _update_key_status(provider_name)
-                finally:
-                    syncing_ui = False
-
-            def _on_provider_selected(_dd: Gtk.DropDown, _pspec: object) -> None:
-                if not syncing_ui:
-                    _sync_provider_widgets(use_vm_model=False)
-
-            def _on_model_selected(_dd: Gtk.DropDown, _pspec: object) -> None:
-                if syncing_ui:
-                    return
-                m_idx = model_combo.get_selected()
-                if m_idx < len(current_models):
-                    model_entry.set_text(current_models[m_idx])
-
-            def _on_save_clicked(_btn: Gtk.Button) -> None:
-                idx = provider_combo.get_selected()
-                provider_name = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
-                chosen_model = model_entry.get_text().strip() or None
-                new_key = key_entry.get_text().strip() or None
-                self._vm.configure_provider(provider_name, chosen_model, new_key)
-                if not str(self._vm.props.error_text):
-                    _update_key_status(provider_name)
-                    self._refresh_empty_state()
-                    active_m = str(self._vm.props.active_model_name)
-                    toast_overlay.add_toast(Adw.Toast(title=f"Saved {provider_name} ({active_m})"))
-
-            def _refresh_settings_state() -> None:
-                nonlocal syncing_ui
-                syncing_ui = True
-                try:
-                    current = str(self._vm.props.active_provider_name)
-                    if current in _PROVIDERS:
-                        provider_combo.set_selected(_PROVIDERS.index(current))
-                finally:
-                    syncing_ui = False
-                _sync_provider_widgets(use_vm_model=True)
-
-            provider_combo.connect("notify::selected", _on_provider_selected)
-            model_combo.connect("notify::selected", _on_model_selected)
-
-            def _on_clear_key_clicked(_btn: Gtk.Button) -> None:
-                idx = provider_combo.get_selected()
-                provider_name = _PROVIDERS[idx] if idx < len(_PROVIDERS) else _PROVIDERS[0]
-                self._vm.delete_provider_secret(provider_name)
-                key_entry.set_text("")
-                _update_key_status(provider_name)
-                self._refresh_empty_state()
-                toast_overlay.add_toast(Adw.Toast(title=f"Removed key for {provider_name}"))
-
-            btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            save_btn = Gtk.Button(label=_("Save Provider & Model"), hexpand=True)
-            save_btn.add_css_class("suggested-action")
-            save_btn.connect("clicked", _on_save_clicked)
-
-            clear_key_btn = Gtk.Button(label=_("Clear Key"))
-            clear_key_btn.add_css_class("destructive-action")
-            clear_key_btn.connect("clicked", _on_clear_key_clicked)
-            btn_row.append(save_btn)
-            btn_row.append(clear_key_btn)
-
-            security_note = Gtk.Label(
-                label=_("Saved encrypted locally on your device — no OS password prompt."),
-                xalign=0,
-            )
-            security_note.set_wrap(True)
-            security_note.add_css_class("mini-ai-security-note")
-
-            sec1_hdr = Gtk.Label(label=_("1. AI Provider & Model"), xalign=0)
-            sec1_hdr.add_css_class("mini-ai-title")
-
-            sec2_hdr = Gtk.Label(label=_("2. Your API Key"), xalign=0)
-            sec2_hdr.add_css_class("mini-ai-title")
-
-            provider_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            provider_card.add_css_class("mini-ai-settings-card")
-            for widget in (
-                sec1_hdr,
-                Gtk.Label(label=_("Provider"), xalign=0),
-                provider_combo,
-                hint_label,
-                Gtk.Label(label=_("Model"), xalign=0),
-                model_combo,
-                model_entry,
-                Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL),
-                sec2_hdr,
-                key_status_label,
-                key_entry,
-                security_note,
-                btn_row,
-            ):
-                provider_card.append(widget)
-
-            sec3_hdr = Gtk.Label(label=_("3. Memory & Background Service"), xalign=0)
-            sec3_hdr.add_css_class("mini-ai-title")
-
-            mem_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            mem_card.add_css_class("mini-ai-settings-card")
-
-            auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            auto_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-            auto_text.append(Gtk.Label(label=_("Automatic Long-Term Memory"), xalign=0))
-            auto_sub = Gtk.Label(
-                label=_("Remembers helpful preferences across conversations"),
-                xalign=0,
-            )
-            auto_sub.add_css_class("mini-ai-row-subtitle")
-            auto_text.append(auto_sub)
-            auto_row.append(auto_text)
-            auto_switch = Gtk.Switch(active=bool(self._vm.props.auto_memory_enabled))
-            auto_switch.set_valign(Gtk.Align.CENTER)
-            auto_switch.connect(
-                "notify::active", lambda sw, _p: self._vm.set_auto_memory(sw.get_active())
-            )
-            auto_row.append(auto_switch)
-
-            mem_scroll = Gtk.ScrolledWindow()
-            mem_scroll.set_min_content_height(120)
-            mem_scroll.set_vexpand(True)
-            mem_list = Gtk.ListBox()
-            mem_list.set_selection_mode(Gtk.SelectionMode.NONE)
-            mem_scroll.set_child(mem_list)
             self._memory_list = mem_list
-
-            donate_btn = Gtk.Button(label=_("Buy Me a Coffee (UPI)"))
-            donate_btn.add_css_class("suggested-action")
-            donate_btn.connect("clicked", lambda _b: self._open_donate_dialog())
-
-            source_btn = Gtk.Button(label=_("Source Code (GitHub)"))
-            source_btn.connect(
-                "clicked",
-                lambda _b: Gtk.show_uri(dialog, _REPO_URL, Gdk.CURRENT_TIME),
-            )
-
-            quit_row = Gtk.Button(label=_("Quit Background Service"))
-            quit_row.add_css_class("destructive-action")
-            quit_row.connect("clicked", self._on_quit_clicked)
-
-            for widget in (
-                sec3_hdr,
-                auto_row,
-                Gtk.Label(label=_("Stored Long-Term Memories"), xalign=0),
-                mem_scroll,
-            ):
-                mem_card.append(widget)
-
-            provider_page.append(provider_card)
-            for widget in (mem_card, donate_btn, source_btn, quit_row):
-                memory_page.append(widget)
-
-            self._settings_refresh = _refresh_settings_state
+            self._settings_refresh = refresh_fn
             self._settings_dialog = dialog
 
         if self._settings_refresh is not None:
@@ -914,61 +564,12 @@ class AssistantWindow(Adw.ApplicationWindow):
 
     def _open_donate_dialog(self) -> None:
         if self._donate_dialog is None:
-            dialog = Adw.Window(
-                transient_for=self,
-                modal=False,
-                resizable=False,
-                title=_("Buy Me a Coffee"),
-                default_width=320,
-                default_height=360 if _DONATE_QR_PATH.exists() else 210,
+            self._donate_dialog = build_donate_dialog(
+                parent=self,
+                upi_id=_UPI_ID,
+                qr_path=_DONATE_QR_PATH,
+                on_copy_upi=self._copy_text,
             )
-            dialog.set_hide_on_close(True)
-
-            outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-            hdr = Adw.HeaderBar()
-            outer.append(hdr)
-
-            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            for setter in (
-                body.set_margin_top,
-                body.set_margin_bottom,
-                body.set_margin_start,
-                body.set_margin_end,
-            ):
-                setter(14)
-
-            intro_text = _(
-                "Support Coffee AI development — scan with any UPI app or copy the UPI ID."
-            )
-            intro = Gtk.Label(label=intro_text, xalign=0.5)
-            intro.set_justify(Gtk.Justification.CENTER)
-            intro.set_wrap(True)
-            intro.add_css_class("mini-ai-row-subtitle")
-            body.append(intro)
-
-            if _DONATE_QR_PATH.exists():
-                qr_pic = Gtk.Picture.new_for_filename(str(_DONATE_QR_PATH))
-                qr_pic.set_can_shrink(True)
-                qr_pic.set_size_request(190, 190)
-                qr_pic.set_halign(Gtk.Align.CENTER)
-                body.append(qr_pic)
-
-            upi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            upi_row.set_halign(Gtk.Align.CENTER)
-            upi_lbl = Gtk.Label(label=f"UPI ID: {_UPI_ID}")
-            upi_lbl.set_selectable(True)
-            upi_lbl.add_css_class("mini-ai-title")
-            copy_upi_btn = Gtk.Button(label=_("Copy UPI ID"))
-            copy_upi_btn.add_css_class("suggested-action")
-            copy_upi_btn.connect("clicked", lambda _b: self._copy_text(_UPI_ID))
-            upi_row.append(upi_lbl)
-            upi_row.append(copy_upi_btn)
-            body.append(upi_row)
-
-            outer.append(body)
-            dialog.set_content(outer)
-            self._donate_dialog = dialog
-
         self._donate_dialog.present()
 
     def _on_quit_clicked(self, _btn: Gtk.Button) -> None:
@@ -1036,6 +637,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                 if self._transcript_entries:
                     self._transcript_entries[-1] = f"{_('Coffee')}: {full}"
                 self.coffee_pet.set_state("happy")
+                self._scroll_to_bottom()
             else:
                 self._refresh_empty_state()
             self._active_stream_label = None
@@ -1047,44 +649,51 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.coffee_pet.set_state("error")
             self._toast_overlay.add_toast(Adw.Toast(title=err))
 
-    def _on_vm_dropdown_changed(self, _obj: object, _pspec: object) -> None:
-        self.dropdown_revealer.set_reveal_child(bool(self._vm.props.dropdown_open))
-
-    def _on_vm_tab_changed(self, _obj: object, _pspec: object) -> None:
+    def _sync_active_view(self) -> None:
         tab = str(self._vm.props.active_tab)
-        if tab in (
+        panel_open = bool(self._vm.props.dropdown_open)
+        if panel_open and tab in (
             ConversationBucket.RECENT.value,
             ConversationBucket.OLD.value,
             ConversationBucket.SEARCH.value,
+            ConversationBucket.TODOS.value,
         ):
-            self.dropdown_stack.set_visible_child_name(tab)
+            self.main_stack.set_visible_child_name(tab)
+            highlighted = tab
+        else:
+            self.main_stack.set_visible_child_name("chat")
+            highlighted = ConversationBucket.NEW.value
         for btn, target in (
             (self.new_button, ConversationBucket.NEW.value),
             (self.recent_button, ConversationBucket.RECENT.value),
             (self.old_button, ConversationBucket.OLD.value),
+            (self.todos_button, ConversationBucket.TODOS.value),
             (self.search_button, ConversationBucket.SEARCH.value),
         ):
-            if tab == target:
+            if highlighted == target:
                 btn.add_css_class("active-tab")
             else:
                 btn.remove_css_class("active-tab")
 
+    def _on_vm_dropdown_changed(self, _obj: object, _pspec: object) -> None:
+        self._sync_active_view()
+
+    def _on_vm_tab_changed(self, _obj: object, _pspec: object) -> None:
+        self._sync_active_view()
+
     def _on_vm_title_changed(self, _obj: object, _pspec: object) -> None:
-        self._title_label.set_label(str(self._vm.props.active_conversation_title))
+        clean = " ".join(str(self._vm.props.active_conversation_title).split())
+        self._title_label.set_label(clean or _("New Conversation"))
 
     def _on_token_received(self, token: str) -> None:
         if not self._active_stream_chunks and not token.strip():
             return
-        self._stop_typing_indicator()
         if self._active_stream_label is None:
             self._active_stream_chunks = []
             self._active_stream_label = self._append_bubble("assistant", "")
         self._active_stream_chunks.append(token)
-        text = "".join(self._active_stream_chunks)
-        self._active_stream_label.set_text(text)
         if self._transcript_entries:
-            self._transcript_entries[-1] = f"{_('Assistant')}: {text}"
-        self._scroll_to_bottom()
+            self._transcript_entries[-1] = f"{_('Coffee')}: {''.join(self._active_stream_chunks)}"
 
     def _on_conversation_loaded(self, messages: list[Message]) -> None:
         self._clear_chat_bubbles()
@@ -1243,7 +852,8 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn.add_css_class("flat")
             vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             vbox.set_hexpand(True)
-            title_lbl = Gtk.Label(label=conv.title, xalign=0)
+            clean_title = " ".join(conv.title.split())
+            title_lbl = Gtk.Label(label=clean_title, xalign=0)
             title_lbl.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
             title_lbl.set_single_line_mode(True)
             summary = self._format_summary_line(conv.preview)
@@ -1337,12 +947,20 @@ class AssistantWindow(Adw.ApplicationWindow):
             listbox.append(Gtk.Label(label=_("No matching results"), xalign=0))
             return
         for hit in hits:
-            btn = Gtk.Button()
+            btn = Gtk.Button(hexpand=True)
             btn.add_css_class("flat")
-            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            vbox.append(Gtk.Label(label=f"[{hit.source_type}] {hit.title}", xalign=0))
-            sub = Gtk.Label(label=hit.snippet, xalign=0)
+            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            hit_title = " ".join(f"[{hit.source_type}] {hit.title}".split())
+            title_lbl = Gtk.Label(label=hit_title, xalign=0)
+            title_lbl.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+            title_lbl.set_single_line_mode(True)
+            title_lbl.set_max_width_chars(44)
+            sub = Gtk.Label(label=" ".join(hit.snippet.split()), xalign=0)
+            sub.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+            sub.set_single_line_mode(True)
+            sub.set_max_width_chars(44)
             sub.add_css_class("mini-ai-row-subtitle")
+            vbox.append(title_lbl)
             vbox.append(sub)
             btn.set_child(vbox)
             if hit.conversation_id is not None:
