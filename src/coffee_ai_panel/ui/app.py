@@ -7,6 +7,7 @@ import gc
 import json
 import logging
 import os
+import time
 from pathlib import Path
 
 import gi
@@ -83,6 +84,7 @@ class AssistantApplication(Adw.Application):
         self._migrations_dir = migrations_dir
         self._start_hidden = start_hidden
         self._initial_activation = True
+        self._last_toggle_ts = 0.0
         self._db_manager: SQLiteConnectionManager | None = None
         self._bridge: AsyncioGtkBridge | None = None
         self._window: AssistantWindow | None = None
@@ -278,6 +280,10 @@ class AssistantApplication(Adw.Application):
         if self._window is None or self._vm is None:
             return
         if command == "toggle":
+            now = time.monotonic()
+            if now - self._last_toggle_ts < 0.25:
+                return
+            self._last_toggle_ts = now
             if self._window.is_visible():
                 self._window.set_visible(False)
                 self._trim_memory()

@@ -107,8 +107,10 @@ export default class MiniAIPanelExtension extends Extension {
             initActor.opacity = 0;
         const unmId = win.connect('unmanaged', () => { alive = false; });
         const place = () => {
-            if (!alive || ++attempts > 15)
+            if (!alive || ++attempts > 15) {
+                if (initActor) initActor.opacity = 255;
                 return GLib.SOURCE_REMOVE;
+            }
             try {
                 const monitor = Main.layoutManager.primaryMonitor;
                 if (!monitor)
@@ -183,6 +185,10 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     triggerAssistant(command) {
+        const now = GLib.get_monotonic_time();
+        if (command === 'toggle' && this._lastToggle && now - this._lastToggle < 250000)
+            return;
+        this._lastToggle = now;
         if (this.sendIfRunning(command)) return;
         try {
             const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);

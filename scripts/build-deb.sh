@@ -67,6 +67,8 @@ cat > "$STAGE_DIR/DEBIAN/postinst" <<EOF
 #!/usr/bin/env bash
 set -e
 
+pkill -f "coffee_ai_panel.main" >/dev/null 2>&1 || true
+
 EXT_DIR="/usr/share/gnome-shell/extensions/${EXT_UUID}"
 SRC_EXT="/usr/share/coffee-ai-panel/extension"
 
@@ -126,6 +128,7 @@ chmod 0755 "$STAGE_DIR/DEBIAN/postinst"
 cat > "$STAGE_DIR/DEBIAN/prerm" <<EOF
 #!/usr/bin/env bash
 set -e
+pkill -f "coffee_ai_panel.main" >/dev/null 2>&1 || true
 rm -rf "/usr/share/gnome-shell/extensions/${EXT_UUID}"
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN"

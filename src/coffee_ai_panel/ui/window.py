@@ -1108,6 +1108,11 @@ class AssistantWindow(Adw.ApplicationWindow):
             return False
 
         self._scroll_idle_id = GLib.idle_add(_do_scroll)
+        GLib.timeout_add(45, lambda: (
+            (a := self.chat_scroll.get_vadjustment()) is not None
+            and self._stick_to_bottom
+            and a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
+        ) and False or False)
 
     def _refresh_lists_ui(self) -> None:
         self._populate_conv_list(

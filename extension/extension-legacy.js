@@ -123,8 +123,11 @@ class MiniAIPanelLegacyExtension {
             alive = false;
         });
         const place = () => {
-            if (!alive || ++attempts > 15)
+            if (!alive || ++attempts > 15) {
+                if (initActor)
+                    initActor.opacity = 255;
                 return GLib.SOURCE_REMOVE;
+            }
             try {
                 const monitor = Main.layoutManager.primaryMonitor;
                 if (!monitor)
@@ -236,6 +239,10 @@ class MiniAIPanelLegacyExtension {
     }
 
     triggerAssistant(command) {
+        const now = GLib.get_monotonic_time();
+        if (command === 'toggle' && this._lastToggle && now - this._lastToggle < 250000)
+            return;
+        this._lastToggle = now;
         if (this.sendIfRunning(command))
             return;
         try {

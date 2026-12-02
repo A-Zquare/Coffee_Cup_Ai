@@ -96,7 +96,7 @@ class IPCServer:
                 return
             payload: dict[str, Any] = json.loads(raw.decode("utf-8"))
             cmd = str(payload.get("type", "")).strip()
-            if cmd in ("toggle", "new_conversation", "quit", "ping"):
+            if cmd in ("toggle", "hide", "new_conversation", "quit", "ping"):
                 if cmd != "ping":
                     self._on_command(cmd)
                 ack = json.dumps({"type": "ack", "ok": True}).encode("utf-8") + b"\n"
@@ -107,18 +107,29 @@ class IPCServer:
                     )
                     + b"\n"
                 )
-            writer.write(ack)
-            await writer.drain()
-        except (TimeoutError, ValueError, OSError):
-            err = (
-                json.dumps({"type": "error", "message": "Invalid IPC request"}).encode("utf-8")
-                + b"\n"
-            )
-            writer.write(err)
-            await writer.drain()
+            try:
+                writer.write(ack)
+                await writer.drain()
+            except OSError:
+                pass
+        except (TimeoutError, ValueError, UnicodeDecodeError):
+            try:
+                err = (
+                    json.dumps({"type": "error", "message": "Invalid IPC request"}).encode("utf-8")
+                    + b"\n"
+                )
+                writer.write(err)
+                await writer.drain()
+            except OSError:
+                pass
+        except OSError:
+            pass
         finally:
-            writer.close()
-            await writer.wait_closed()
+            try:
+                writer.close()
+                await writer.wait_closed()
+            except OSError:
+                pass
 
 
 def send_ipc_command(command: str, socket_path: Path | None = None) -> dict[str, Any]:
