@@ -186,6 +186,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._scroll_idle_id: int = 0
         self._typing_timer_id: int = 0
         self._typing_step: int = 0
+        self._stick_to_bottom: bool = True
         self._settings_dialog: Adw.Window | None = None
         self._memory_list: Gtk.ListBox | None = None
         self._settings_refresh: Any = None
@@ -419,6 +420,9 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.chat_box.append(self._onboarding_card)
 
         self.chat_scroll.set_child(self.chat_box)
+        adj = self.chat_scroll.get_vadjustment()
+        if adj is not None:
+            adj.connect("notify::upper", self._on_chat_upper_changed)
         root.append(self.chat_scroll)
 
     def _build_onboarding_card(self) -> Gtk.Box:
@@ -594,12 +598,14 @@ class AssistantWindow(Adw.ApplicationWindow):
         text = self.prompt_entry.get_text()
         if not text.strip() or bool(self._vm.props.is_busy):
             return
+        self._stick_to_bottom = True
         self._onboarding_card.set_visible(False)
         self._append_bubble("user", text)
         self._active_stream_chunks = []
         self._active_stream_label = self._append_bubble("assistant", "")
         self._start_typing_indicator()
         self.prompt_entry.set_text("")
+        self._scroll_to_bottom()
         self._vm.send_prompt(text)
 
     def _start_typing_indicator(self) -> None:
@@ -1081,15 +1087,24 @@ class AssistantWindow(Adw.ApplicationWindow):
                 self.chat_box.remove(child)
             child = nxt
 
+    def _on_chat_upper_changed(self, adj: Gtk.Adjustment, _pspec: object) -> None:
+        if self._stick_to_bottom:
+            target = max(0.0, adj.get_upper() - adj.get_page_size())
+            adj.set_value(target)
+
     def _scroll_to_bottom(self) -> None:
+        self._stick_to_bottom = True
+        adj = self.chat_scroll.get_vadjustment()
+        if adj is not None:
+            adj.set_value(max(0.0, adj.get_upper() - adj.get_page_size()))
         if self._scroll_idle_id:
             return
 
         def _do_scroll() -> bool:
             self._scroll_idle_id = 0
-            adj = self.chat_scroll.get_vadjustment()
-            if adj is not None:
-                adj.set_value(adj.get_upper() - adj.get_page_size())
+            a = self.chat_scroll.get_vadjustment()
+            if a is not None and self._stick_to_bottom:
+                a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
             return False
 
         self._scroll_idle_id = GLib.idle_add(_do_scroll)

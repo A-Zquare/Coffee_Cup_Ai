@@ -11,7 +11,6 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const DESKTOP_ID = 'io.github.coffe-cup-ai.desktop';
 const SOCKET_NAME = 'coffe-cup-ai.sock';
-const LOCK_NAME = 'coffe-cup-ai.lock';
 const ICON_SVG = '/usr/share/icons/hicolor/scalable/apps/io.github.coffe-cup-ai.svg';
 
 const AssistantPanelButton = GObject.registerClass(
@@ -35,18 +34,9 @@ const AssistantPanelButton = GObject.registerClass(
         }
 
         _buildRightClickMenu() {
-            for (const [label, cmd, liveOnly] of [
-                ['Open Assistant', 'toggle', false],
-                ['New Conversation', 'new_conversation', false],
-                ['Quit Assistant', 'quit', true],
-            ]) {
+            for (const [label, cmd, live] of [['Open Assistant', 'toggle', false], ['New Conversation', 'new_conversation', false], ['Quit Assistant', 'quit', true]]) {
                 const item = new PopupMenu.PopupMenuItem(label);
-                item.connect('activate', () => {
-                    if (liveOnly)
-                        this._extension.sendIfRunning(cmd);
-                    else
-                        this._extension.triggerAssistant(cmd);
-                });
+                item.connect('activate', () => (live ? this._extension.sendIfRunning(cmd) : this._extension.triggerAssistant(cmd)));
                 this.menu.addMenuItem(item);
             }
         }
@@ -83,6 +73,7 @@ export default class MiniAIPanelExtension extends Extension {
             this._rightBoxPosition(),
             'right'
         );
+        this._timers = new Set();
         this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
             this._anchorIfAssistant(win, true);
         });
@@ -109,36 +100,50 @@ export default class MiniAIPanelExtension extends Extension {
         const title = (win.get_title() || '').toLowerCase();
         if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('coffee') && !title.includes('coffee'))
             return;
+        let alive = true;
+        let attempts = 0;
+        const unmId = win.connect('unmanaged', () => { alive = false; });
         const place = () => {
-            const monitor = Main.layoutManager.primaryMonitor;
-            if (!monitor)
+            if (!alive || ++attempts > 10)
                 return GLib.SOURCE_REMOVE;
-            const rect = win.get_frame_rect();
-            if (rect.width <= 0)
-                return GLib.SOURCE_CONTINUE;
-            if (rect.width > 560)
+            try {
+                const monitor = Main.layoutManager.primaryMonitor;
+                if (!monitor)
+                    return GLib.SOURCE_REMOVE;
+                const rect = win.get_frame_rect();
+                if (rect.width <= 0)
+                    return GLib.SOURCE_CONTINUE;
+                if (rect.width > 560)
+                    return GLib.SOURCE_REMOVE;
+                const panelHeight = Main.panel.height || 28;
+                win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
+                if (!win.above)
+                    win.make_above();
+                const actor = win.get_compositor_private();
+                if (animate && actor) {
+                    actor.translation_y = -24;
+                    actor.opacity = 0;
+                    actor.ease({translation_y: 0, opacity: 255, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                }
+            } catch (_e) {
                 return GLib.SOURCE_REMOVE;
-            const panelHeight = Main.panel.height || 28;
-            win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
-            win.make_above();
-            const actor = win.get_compositor_private();
-            if (animate && actor) {
-                actor.set_pivot_point(0.85, 0.0);
-                actor.scale_y = 0.08;
-                actor.opacity = 0;
-                actor.ease({scale_y: 1.0, opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             }
+            if (unmId)
+                win.disconnect(unmId);
             return GLib.SOURCE_REMOVE;
         };
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, place);
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, place);
+        const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+            const cont = place();
+            if (cont === GLib.SOURCE_REMOVE)
+                this._timers.delete(tid);
+            return cont;
+        });
+        this._timers.add(tid);
     }
 
     _rightBoxPosition() {
         const rightBox = Main.panel._rightBox;
-        const anchor =
-            Main.panel.statusArea.a11y?.container ??
-            Main.panel.statusArea.quickSettings?.container;
+        const anchor = Main.panel.statusArea.a11y?.container ?? Main.panel.statusArea.quickSettings?.container;
         if (!rightBox || !anchor)
             return 0;
         const idx = rightBox.get_children().indexOf(anchor);
@@ -146,29 +151,20 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     disable() {
-        if (this._windowCreatedId) {
-            global.display.disconnect(this._windowCreatedId);
-            this._windowCreatedId = 0;
-        }
-        if (this._focusWindowId) {
-            global.display.disconnect(this._focusWindowId);
-            this._focusWindowId = 0;
-        }
-        if (this._panelMenuSignals) {
-            for (const [menu, id] of this._panelMenuSignals)
-                menu.disconnect(id);
-            this._panelMenuSignals = [];
-        }
-        if (this._indicator) {
-            this._indicator.destroy();
-            this._indicator = null;
-        }
+        for (const tid of this._timers || []) GLib.source_remove(tid);
+        this._timers?.clear();
+        if (this._windowCreatedId) global.display.disconnect(this._windowCreatedId);
+        if (this._focusWindowId) global.display.disconnect(this._focusWindowId);
+        this._windowCreatedId = this._focusWindowId = 0;
+        for (const [menu, id] of this._panelMenuSignals || []) menu.disconnect(id);
+        this._panelMenuSignals = [];
+        this._indicator?.destroy();
+        this._indicator = null;
     }
 
     sendIfRunning(command) {
         const sockPath = GLib.build_filenamev([GLib.get_user_runtime_dir(), SOCKET_NAME]);
-        if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS))
-            return false;
+        if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS)) return false;
         try {
             const conn = new Gio.SocketClient().connect(Gio.UnixSocketAddress.new(sockPath), null);
             conn.get_output_stream().write_all(`${JSON.stringify({type: command})}\n`, null);
@@ -181,19 +177,12 @@ export default class MiniAIPanelExtension extends Extension {
     }
 
     triggerAssistant(command) {
-        if (this.sendIfRunning(command))
-            return;
+        if (this.sendIfRunning(command)) return;
         try {
             const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
-            if (appInfo) {
-                appInfo.launch([], null);
-                return;
-            }
-            const binPath = GLib.find_program_in_path('coffe-cup-ai') ||
-                GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
-            Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
-        } catch (err) {
-            console.error(`Coffee AI launch failed: ${err}`);
-        }
+            if (appInfo) { appInfo.launch([], null); return; }
+            const bin = GLib.find_program_in_path('coffe-cup-ai') || GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
+            Gio.Subprocess.new([bin], Gio.SubprocessFlags.NONE);
+        } catch (err) { console.error(`Coffee AI launch failed: ${err}`); }
     }
 }

@@ -87,6 +87,7 @@ class MiniAIPanelLegacyExtension {
             this._rightBoxPosition(),
             'right'
         );
+        this._timers = new Set();
         this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
             this._anchorIfAssistant(win, true);
         });
@@ -113,29 +114,47 @@ class MiniAIPanelLegacyExtension {
         const title = (win.get_title() || '').toLowerCase();
         if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('coffee') && !title.includes('coffee'))
             return;
+        let alive = true;
+        let attempts = 0;
+        const unmId = win.connect('unmanaged', () => {
+            alive = false;
+        });
         const place = () => {
-            const monitor = Main.layoutManager.primaryMonitor;
-            if (!monitor)
+            if (!alive || ++attempts > 10)
                 return GLib.SOURCE_REMOVE;
-            const rect = win.get_frame_rect();
-            if (rect.width <= 0)
-                return GLib.SOURCE_CONTINUE;
-            if (rect.width > 560)
+            try {
+                const monitor = Main.layoutManager.primaryMonitor;
+                if (!monitor)
+                    return GLib.SOURCE_REMOVE;
+                const rect = win.get_frame_rect();
+                if (rect.width <= 0)
+                    return GLib.SOURCE_CONTINUE;
+                if (rect.width > 560)
+                    return GLib.SOURCE_REMOVE;
+                const panelHeight = Main.panel.height || 28;
+                win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
+                if (!win.above)
+                    win.make_above();
+                const actor = win.get_compositor_private();
+                if (animate && actor) {
+                    actor.translation_y = -24;
+                    actor.opacity = 0;
+                    actor.ease({translation_y: 0, opacity: 255, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                }
+            } catch (_e) {
                 return GLib.SOURCE_REMOVE;
-            const panelHeight = Main.panel.height || 28;
-            win.move_frame(false, monitor.x + monitor.width - rect.width - 4, monitor.y + panelHeight + 4);
-            win.make_above();
-            const actor = win.get_compositor_private();
-            if (animate && actor) {
-                actor.set_pivot_point(0.85, 0.0);
-                actor.scale_y = 0.08;
-                actor.opacity = 0;
-                actor.ease({scale_y: 1.0, opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             }
+            if (unmId)
+                win.disconnect(unmId);
             return GLib.SOURCE_REMOVE;
         };
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, place);
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, place);
+        const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+            const cont = place();
+            if (cont === GLib.SOURCE_REMOVE)
+                this._timers.delete(tid);
+            return cont;
+        });
+        this._timers.add(tid);
     }
 
     _rightBoxPosition() {
@@ -153,6 +172,11 @@ class MiniAIPanelLegacyExtension {
     }
 
     disable() {
+        if (this._timers) {
+            for (const tid of this._timers)
+                GLib.source_remove(tid);
+            this._timers.clear();
+        }
         if (this._windowCreatedId) {
             global.display.disconnect(this._windowCreatedId);
             this._windowCreatedId = 0;
