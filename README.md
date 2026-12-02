@@ -55,6 +55,9 @@ sudo apt purge coffee-ai-panel
 
 ### Universal Linux (`.flatpak`)
 ```bash
+# First time only (if Flathub isn't added yet)
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
 # Install
 flatpak install ./coffee-ai-panel.flatpak
 
