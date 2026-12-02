@@ -209,6 +209,15 @@ class ChatService:
             saved_user_msg.id,
         )
         try:
+            await self._memory.extract_memories_with_ai(
+                clean_text,
+                assistant_text,
+                saved_user_msg.id,
+                self._provider,
+            )
+        except Exception as exc:
+            logging.getLogger(__name__).debug("Background AI memory extraction skipped: %s", exc)
+        try:
             await self._memory.maybe_refresh_summary(resolved_conv_id, self._provider)
         except Exception as exc:
             logging.getLogger(__name__).debug("Background summary refresh skipped: %s", exc)

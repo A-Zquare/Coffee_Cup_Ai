@@ -156,20 +156,11 @@ class MiniAIPanelLegacyExtension {
                 const actor = win.get_compositor_private();
                 if (animate && actor) {
                     actor.remove_all_transitions();
-                    actor.set_pivot_point(0.5, 0.0);
                     actor.scale_x = 1.0;
                     actor.scale_y = 1.0;
-                    actor.translation_y = -28;
+                    actor.translation_y = 0;
                     actor.opacity = 0;
-                    actor.ease({
-                        translation_y: 0,
-                        opacity: 255,
-                        duration: 180,
-                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                        onComplete: () => {
-                            actor.set_pivot_point(0.0, 0.0);
-                        },
-                    });
+                    actor.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
                 }
             } catch (_e) {
                 return GLib.SOURCE_REMOVE;

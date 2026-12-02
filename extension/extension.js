@@ -124,9 +124,8 @@ export default class MiniAIPanelExtension extends Extension {
                 const actor = win.get_compositor_private();
                 if (animate && actor) {
                     actor.remove_all_transitions();
-                    actor.set_pivot_point(0.5, 0.0);
-                    Object.assign(actor, {scale_x: 1.0, scale_y: 1.0, translation_y: -28, opacity: 0});
-                    actor.ease({translation_y: 0, opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_CUBIC, onComplete: () => actor.set_pivot_point(0.0, 0.0)});
+                    Object.assign(actor, {scale_x: 1.0, scale_y: 1.0, translation_y: 0, opacity: 0});
+                    actor.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
                 }
             } catch (_e) { return GLib.SOURCE_REMOVE; }
             if (unmId) win.disconnect(unmId);

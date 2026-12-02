@@ -191,3 +191,37 @@ async def test_chat_service_non_streaming_fallback(tmp_path: Path) -> None:
         await coord.flush()
     finally:
         manager.close_all()
+
+
+async def test_ai_memory_extraction_and_identity_restrictions(tmp_path: Path) -> None:
+    from coffee_ai_panel.application.memory import DEFAULT_SYSTEM_INSTRUCTIONS
+
+    assert "Always identify strictly as Coffee" in DEFAULT_SYSTEM_INSTRUCTIONS
+    assert "Never mention, reveal, or speculate" in DEFAULT_SYSTEM_INSTRUCTIONS
+
+    class FactExtractorProvider(FakeProvider):
+        async def complete_chat(self, messages: list[PromptMessage]) -> str:
+            return "name|User's name is Adithyen\nbackground|Studies computer science"
+
+    manager = SQLiteConnectionManager(tmp_path / "ai_mem.db")
+    MigrationRunner(manager, MIGRATIONS_DIR).apply_pending()
+    try:
+        msg_repo = SQLiteMessageRepository(manager)
+        sum_repo = SQLiteSummaryRepository(manager)
+        mem_repo = SQLiteMemoryRepository(manager)
+        memory_svc = MemoryService(msg_repo, sum_repo, mem_repo)
+
+        stored = await memory_svc.extract_memories_with_ai(
+            "Hey, I'm Adithyen and I'm studying CS!",
+            "Nice to meet you!",
+            None,
+            FactExtractorProvider(),
+        )
+        assert len(stored) == 2
+        assert {m.category for m in stored} == {"name", "background"}
+
+        # Even if query has no keyword match, build_context includes core memories
+        ctx = memory_svc.build_context(0, "Who am I?")
+        assert len(ctx.retrieved_memories) >= 2
+    finally:
+        manager.close_all()

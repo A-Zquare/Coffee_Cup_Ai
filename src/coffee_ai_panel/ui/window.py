@@ -937,10 +937,10 @@ class AssistantWindow(Adw.ApplicationWindow):
             ):
                 setter(14)
 
-            intro = Gtk.Label(
-                label=_("Support Coffee AI development — scan with any UPI app or copy the UPI ID."),
-                xalign=0.5,
+            intro_text = _(
+                "Support Coffee AI development — scan with any UPI app or copy the UPI ID."
             )
+            intro = Gtk.Label(label=intro_text, xalign=0.5)
             intro.set_justify(Gtk.Justification.CENTER)
             intro.set_wrap(True)
             intro.add_css_class("mini-ai-row-subtitle")

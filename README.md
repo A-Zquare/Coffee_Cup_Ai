@@ -22,11 +22,11 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 ---
 
-## 📸 Screenshot
+## 📸 Screenshots
 
-<p align="center">
-  <img src="docs/assets/coffee-popup-preview.png" alt="Coffee AI Panel" width="380"/>
-</p>
+| Home Panel UI | Provider & API Key Settings |
+|---|---|
+| <img src="docs/assets/coffee-popup-preview.png" alt="Coffee AI Panel" width="380"/> | <img src="docs/assets/coffee-settings-preview.png" alt="Coffee AI Settings" width="380"/> |
 
 ---
 
@@ -123,4 +123,4 @@ If **Coffee AI** helps you stay focused while coding or studying, here are a few
 
 ### 💛 Buy Me a Coffee
 
-Coffee AI is built and maintained in spare time as a free, open-source tool. If it saves you time every day, buying me a coffee gently helps support continued updates and maintenance — see [**DONATE.md**](DONATE.md) ☕.
+Coffee AI is built and maintained in spare time as a free, open-source tool. If it saves you time every day, buying me a coffee gently helps support continued updates and maintenance — see [DONATE.md](DONATE.md) ☕.
