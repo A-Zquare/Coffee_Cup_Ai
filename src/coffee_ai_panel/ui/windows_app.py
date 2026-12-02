@@ -351,7 +351,7 @@ class CoffeeWindowsPopup(QWidget):
                     conversation_id=cid,
                     user_text=text,
                     on_token=self._bridge.token_received.emit,
-                    on_conversation_id=self._bridge.conv_id_ready.emit,
+                    on_conversation_ready=self._bridge.conv_id_ready.emit,
                 )
                 self._bridge.finished.emit("")
             except Exception as exc:

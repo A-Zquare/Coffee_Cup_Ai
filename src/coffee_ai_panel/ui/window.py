@@ -941,7 +941,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                     structured = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                     _populate_structured_body(structured, full)
                     bubble.append(structured)
-                    bubble._coffee_raw_text = full  # type: ignore[attr-defined]
+                    bubble._coffee_raw_text = full
                 else:
                     self._active_stream_label.set_markup(_to_safe_pango(full))
                 if self._transcript_entries:
@@ -1024,7 +1024,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         body_lbl.set_wrap_mode(2)  # PANGO_WRAP_WORD_CHAR
         body_lbl.set_selectable(True)
         body_lbl.set_max_width_chars(52)
-        bubble._coffee_raw_text = content  # type: ignore[attr-defined]
+        bubble._coffee_raw_text = content
 
         if not is_user:
             copy_btn = Gtk.Button(icon_name="edit-copy-symbolic")
