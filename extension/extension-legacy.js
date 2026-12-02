@@ -89,7 +89,11 @@ class MiniAIPanelLegacyExtension {
         );
         this._timers = new Set();
         this._windowCreatedId = global.display.connect('window-created', (_d, win) => {
-            this._anchorIfAssistant(win, true);
+            this._anchorIfAssistant(win, false);
+        });
+        this._windowMapId = global.window_manager.connect('map', (_wm, actor) => {
+            if (actor && actor.meta_window)
+                this._anchorIfAssistant(actor.meta_window, true);
         });
         this._focusWindowId = global.display.connect('notify::focus-window', () => {
             this._anchorIfAssistant(global.display.focus_window, false);
@@ -147,9 +151,23 @@ class MiniAIPanelLegacyExtension {
                     win.make_above();
                 const actor = win.get_compositor_private();
                 if (animate && actor) {
-                    actor.translation_y = -24;
+                    actor.remove_all_transitions();
+                    actor.set_pivot_point(0.5, 0.0);
+                    actor.scale_x = 0.96;
+                    actor.scale_y = 0.86;
+                    actor.translation_y = -18;
                     actor.opacity = 0;
-                    actor.ease({translation_y: 0, opacity: 255, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                    actor.ease({
+                        scale_x: 1.0,
+                        scale_y: 1.0,
+                        translation_y: 0,
+                        opacity: 255,
+                        duration: 170,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                        onComplete: () => {
+                            actor.set_pivot_point(0.0, 0.0);
+                        },
+                    });
                 }
             } catch (_e) {
                 return GLib.SOURCE_REMOVE;
@@ -190,6 +208,10 @@ class MiniAIPanelLegacyExtension {
         if (this._windowCreatedId) {
             global.display.disconnect(this._windowCreatedId);
             this._windowCreatedId = 0;
+        }
+        if (this._windowMapId) {
+            global.window_manager.disconnect(this._windowMapId);
+            this._windowMapId = 0;
         }
         if (this._focusWindowId) {
             global.display.disconnect(this._focusWindowId);

@@ -180,6 +180,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._is_popout = False
         self._search_timeout_id: int = 0
         self._scroll_idle_id: int = 0
+        self._scroll_timeout_id: int = 0
         self._typing_timer_id: int = 0
         self._typing_step: int = 0
         self._stick_to_bottom: bool = True
@@ -420,6 +421,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         adj = self.chat_scroll.get_vadjustment()
         if adj is not None:
             adj.connect("notify::upper", self._on_chat_upper_changed)
+            adj.connect("notify::page-size", self._on_chat_upper_changed)
         root.append(self.chat_scroll)
 
     def _build_onboarding_card(self) -> Gtk.Box:
@@ -820,9 +822,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn_row.append(clear_key_btn)
 
             security_note = Gtk.Label(
-                label=_(
-                    "Saved encrypted locally on your device — no OS password prompt."
-                ),
+                label=_("Saved encrypted locally on your device — no OS password prompt."),
                 xalign=0,
             )
             security_note.set_wrap(True)
@@ -1112,35 +1112,41 @@ class AssistantWindow(Adw.ApplicationWindow):
                 self.chat_box.remove(child)
             child = nxt
 
-    def _on_chat_upper_changed(self, adj: Gtk.Adjustment, _pspec: object) -> None:
+    def _on_chat_upper_changed(self, _adj: Gtk.Adjustment, _pspec: object) -> None:
         if self._stick_to_bottom:
-            target = max(0.0, adj.get_upper() - adj.get_page_size())
+            self._schedule_scroll_idle()
+
+    def _apply_scroll_to_bottom(self) -> None:
+        adj = self.chat_scroll.get_vadjustment()
+        if adj is None or not self._stick_to_bottom:
+            return
+        target = max(0.0, adj.get_upper() - adj.get_page_size())
+        if abs(adj.get_value() - target) > 0.5:
             adj.set_value(target)
 
-    def _scroll_to_bottom(self) -> None:
-        self._stick_to_bottom = True
-        adj = self.chat_scroll.get_vadjustment()
-        if adj is not None:
-            adj.set_value(max(0.0, adj.get_upper() - adj.get_page_size()))
+    def _schedule_scroll_idle(self) -> None:
         if self._scroll_idle_id:
             return
 
         def _do_scroll() -> bool:
             self._scroll_idle_id = 0
-            a = self.chat_scroll.get_vadjustment()
-            if a is not None and self._stick_to_bottom:
-                a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
+            self._apply_scroll_to_bottom()
             return False
 
         self._scroll_idle_id = GLib.idle_add(_do_scroll)
 
+    def _scroll_to_bottom(self) -> None:
+        self._stick_to_bottom = True
+        self._schedule_scroll_idle()
+        if self._scroll_timeout_id:
+            GLib.source_remove(self._scroll_timeout_id)
+
         def _delayed_scroll() -> bool:
-            a = self.chat_scroll.get_vadjustment()
-            if a is not None and self._stick_to_bottom:
-                a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
+            self._scroll_timeout_id = 0
+            self._apply_scroll_to_bottom()
             return False
 
-        GLib.timeout_add(45, _delayed_scroll)
+        self._scroll_timeout_id = GLib.timeout_add(60, _delayed_scroll)
 
     def _refresh_lists_ui(self) -> None:
         self._populate_conv_list(
