@@ -198,7 +198,7 @@ class CoffeeWindowsPopup(QWidget):
         title.setStyleSheet("font-weight: 700; font-size: 16px;")
         self._pill = QLabel(f"{self._chat_svc._provider.name} · {self._chat_svc._provider.model}")
         self._pill.setStyleSheet("color: #c2b6ff; font-size: 12px;")
-        hide_btn = QPushButton("×")
+        hide_btn = QPushButton("X")
         hide_btn.setFixedWidth(30)
         hide_btn.clicked.connect(self.hide)
         hdr.addWidget(title)

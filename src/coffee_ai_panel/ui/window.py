@@ -947,7 +947,7 @@ class AssistantWindow(Adw.ApplicationWindow):
                     structured = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                     _populate_structured_body(structured, full)
                     bubble.append(structured)
-                    setattr(bubble, "_coffee_raw_text", full)
+                    bubble._coffee_raw_text = full  # type: ignore[attr-defined]
                 else:
                     self._active_stream_label.set_markup(_to_safe_pango(full))
                 if self._transcript_entries:
@@ -1030,7 +1030,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         body_lbl.set_wrap_mode(2)  # PANGO_WRAP_WORD_CHAR
         body_lbl.set_selectable(True)
         body_lbl.set_max_width_chars(52)
-        setattr(bubble, "_coffee_raw_text", content)
+        bubble._coffee_raw_text = content  # type: ignore[attr-defined]
 
         if not is_user:
             copy_btn = Gtk.Button(icon_name="edit-copy-symbolic")
@@ -1110,11 +1110,14 @@ class AssistantWindow(Adw.ApplicationWindow):
             return False
 
         self._scroll_idle_id = GLib.idle_add(_do_scroll)
-        GLib.timeout_add(45, lambda: (
-            (a := self.chat_scroll.get_vadjustment()) is not None
-            and self._stick_to_bottom
-            and a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
-        ) and False or False)
+
+        def _delayed_scroll() -> bool:
+            a = self.chat_scroll.get_vadjustment()
+            if a is not None and self._stick_to_bottom:
+                a.set_value(max(0.0, a.get_upper() - a.get_page_size()))
+            return False
+
+        GLib.timeout_add(45, _delayed_scroll)
 
     def _refresh_lists_ui(self) -> None:
         self._populate_conv_list(
