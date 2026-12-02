@@ -112,7 +112,14 @@ class AssistantApplication(Adw.Application):
 
         self._bridge = AsyncioGtkBridge()
         self._vm = self._build_view_model(data_dir)
+        self._register_actions()
         self.hold()
+
+    def _register_actions(self) -> None:
+        for cmd in ("toggle", "hide", "new_conversation", "quit"):
+            act = Gio.SimpleAction.new(cmd, None)
+            act.connect("activate", lambda _a, _p, c=cmd: self._dispatch_ipc_on_main(c))
+            self.add_action(act)
 
     def _build_view_model(self, data_dir: Path) -> AssistantViewModel:
         assert self._db_manager is not None
@@ -257,6 +264,7 @@ class AssistantApplication(Adw.Application):
             self._window.set_visible(False)
             return
         self._initial_activation = False
+        self._window.set_visible(True)
         self._window.present()
 
     def do_shutdown(self) -> None:

@@ -48,7 +48,37 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             import logging
 
-            logging.getLogger(__name__).debug("IPC toggle fallback to launch: %s", exc)
+            logging.getLogger(__name__).debug("IPC toggle fallback to DBus: %s", exc)
+            try:
+                from gi.repository import Gio, GLib
+
+                bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+                owners = bus.call_sync(
+                    "org.freedesktop.DBus",
+                    "/org/freedesktop/DBus",
+                    "org.freedesktop.DBus",
+                    "NameHasOwner",
+                    GLib.Variant("(s)", ("io.github.coffe-cup-ai",)),
+                    GLib.VariantType("(b)"),
+                    Gio.DBusCallFlags.NONE,
+                    500,
+                    None,
+                )
+                if owners.unpack()[0]:
+                    bus.call_sync(
+                        "io.github.coffe-cup-ai",
+                        "/io/github/coffe_cup_ai",
+                        "org.gtk.Actions",
+                        "Activate",
+                        GLib.Variant("(sava{sv})", ("toggle", [], {})),
+                        None,
+                        Gio.DBusCallFlags.NONE,
+                        1000,
+                        None,
+                    )
+                    return 0
+            except Exception as dbus_exc:
+                logging.getLogger(__name__).debug("DBus toggle fallback failed: %s", dbus_exc)
 
     from gi.repository import GLib
 

@@ -21,8 +21,8 @@ const AssistantPanelButton = GObject.registerClass(
 
             const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
             const iconProps = GLib.file_test(ICON_SVG, GLib.FileTest.EXISTS)
-                ? {gicon: Gio.icon_new_for_string(ICON_SVG), icon_size: 18}
-                : {icon_name: 'io.github.coffe-cup-ai', style_class: 'system-status-icon'};
+                ? {gicon: Gio.icon_new_for_string(ICON_SVG), icon_size: 22}
+                : {icon_name: 'io.github.coffe-cup-ai', style_class: 'system-status-icon', icon_size: 22};
             box.add_child(new St.Icon(iconProps));
             this.add_child(box);
 
@@ -42,22 +42,15 @@ const AssistantPanelButton = GObject.registerClass(
         }
 
         vfunc_event(event) {
-            if (event.type() === Clutter.EventType.TOUCH_BEGIN) {
+            const t = event.type();
+            if (t === Clutter.EventType.TOUCH_BEGIN || (t === Clutter.EventType.BUTTON_PRESS && event.get_button() === 1)) {
                 this.menu.close();
                 this._extension.triggerAssistant('toggle');
                 return Clutter.EVENT_STOP;
             }
-            if (event.type() === Clutter.EventType.BUTTON_PRESS) {
-                const button = event.get_button();
-                if (button === 1) {
-                    this.menu.close();
-                    this._extension.triggerAssistant('toggle');
-                    return Clutter.EVENT_STOP;
-                }
-                if (button === 3) {
-                    this.menu.toggle();
-                    return Clutter.EVENT_STOP;
-                }
+            if (t === Clutter.EventType.BUTTON_PRESS && event.get_button() === 3) {
+                this.menu.toggle();
+                return Clutter.EVENT_STOP;
             }
             return super.vfunc_event(event);
         }
@@ -172,16 +165,22 @@ export default class MiniAIPanelExtension extends Extension {
 
     sendIfRunning(command) {
         const sockPath = GLib.build_filenamev([GLib.get_user_runtime_dir(), SOCKET_NAME]);
-        if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS)) return false;
-        try {
-            const conn = new Gio.SocketClient().connect(Gio.UnixSocketAddress.new(sockPath), null);
-            conn.get_output_stream().write_all(`${JSON.stringify({type: command})}\n`, null);
-            conn.close(null);
-            return true;
-        } catch (err) {
-            console.error(`Coffee AI IPC send failed: ${err}`);
-            return false;
+        if (GLib.file_test(sockPath, GLib.FileTest.EXISTS)) {
+            try {
+                const conn = new Gio.SocketClient().connect(Gio.UnixSocketAddress.new(sockPath), null);
+                conn.get_output_stream().write_all(`${JSON.stringify({type: command})}\n`, null);
+                conn.close(null);
+                return true;
+            } catch (err) { console.error(`Coffee AI IPC send failed: ${err}`); }
         }
+        try {
+            const has = Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                'NameHasOwner', new GLib.Variant('(s)', ['io.github.coffe-cup-ai']), new GLib.VariantType('(b)'), 0, 300, null);
+            if (!has.deep_unpack()[0]) return false;
+            Gio.DBus.session.call('io.github.coffe-cup-ai', '/io/github/coffe_cup_ai', 'org.gtk.Actions',
+                'Activate', new GLib.Variant('(sava{sv})', [command, [], {}]), null, 0, 500, null, null);
+            return true;
+        } catch (_e) { return false; }
     }
 
     triggerAssistant(command) {

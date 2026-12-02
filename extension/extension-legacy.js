@@ -20,8 +20,8 @@ const AssistantPanelButton = GObject.registerClass(
 
             const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
             const iconProps = GLib.file_test(ICON_SVG, GLib.FileTest.EXISTS)
-                ? {gicon: Gio.icon_new_for_string(ICON_SVG), icon_size: 18}
-                : {icon_name: 'io.github.coffe-cup-ai', style_class: 'system-status-icon'};
+                ? {gicon: Gio.icon_new_for_string(ICON_SVG), icon_size: 22}
+                : {icon_name: 'io.github.coffe-cup-ai', style_class: 'system-status-icon', icon_size: 22};
             box.add_child(new St.Icon(iconProps));
             this.add_child(box);
 
@@ -218,22 +218,49 @@ class MiniAIPanelLegacyExtension {
     }
 
     sendIfRunning(command) {
-        if (!this._isAssistantRunning())
-            return false;
-        const sockPath = this._runtimeFile(SOCKET_NAME);
-        if (!GLib.file_test(sockPath, GLib.FileTest.EXISTS))
-            return false;
+        const sockPath = GLib.build_filenamev([GLib.get_user_runtime_dir(), SOCKET_NAME]);
+        if (GLib.file_test(sockPath, GLib.FileTest.EXISTS)) {
+            try {
+                const address = Gio.UnixSocketAddress.new(sockPath);
+                const client = new Gio.SocketClient();
+                const conn = client.connect(address, null);
+                const out = conn.get_output_stream();
+                const payload = ByteArray.fromString(`${JSON.stringify({type: command})}\n`);
+                out.write_all(payload, null);
+                conn.close(null);
+                return true;
+            } catch (err) {
+                logError(err, 'Mini AI IPC send failed');
+            }
+        }
         try {
-            const address = Gio.UnixSocketAddress.new(sockPath);
-            const client = new Gio.SocketClient();
-            const conn = client.connect(address, null);
-            const out = conn.get_output_stream();
-            const payload = ByteArray.fromString(`${JSON.stringify({type: command})}\n`);
-            out.write_all(payload, null);
-            conn.close(null);
+            const has = Gio.DBus.session.call_sync(
+                'org.freedesktop.DBus',
+                '/org/freedesktop/DBus',
+                'org.freedesktop.DBus',
+                'NameHasOwner',
+                new GLib.Variant('(s)', ['io.github.coffe-cup-ai']),
+                new GLib.VariantType('(b)'),
+                0,
+                300,
+                null
+            );
+            if (!has.deep_unpack()[0])
+                return false;
+            Gio.DBus.session.call(
+                'io.github.coffe-cup-ai',
+                '/io/github/coffe_cup_ai',
+                'org.gtk.Actions',
+                'Activate',
+                new GLib.Variant('(sava{sv})', [command, [], {}]),
+                null,
+                0,
+                500,
+                null,
+                null
+            );
             return true;
-        } catch (err) {
-            logError(err, 'Mini AI IPC send failed');
+        } catch (_e) {
             return false;
         }
     }
