@@ -280,3 +280,35 @@ async def test_optimistic_delete_persists(tmp_path: Path) -> None:
         assert conv.id == saved.id
     finally:
         manager.close_all()
+
+
+def test_coffee_pet_pour_loader_and_structured_markdown() -> None:
+    import cairo
+    from gi.repository import Gtk
+
+    from coffee_ai_panel.ui.coffee_pet import CoffeePetWidget, CoffeePourLoader
+    from coffee_ai_panel.ui.window import _populate_structured_body
+
+    pet = CoffeePetWidget()
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 48, 48)
+    cr = cairo.Context(surface)
+    for mood in ("idle", "thinking", "happy", "sleepy", "error"):
+        pet.set_state(mood)
+        pet._on_tick()
+        pet._on_draw(pet, cr, 44, 44)
+
+    loader = CoffeePourLoader()
+    loader._on_tick()
+    loader._on_draw(loader, cr, 170, 38)
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    md = (
+        "# Heading\n"
+        "- bullet **bold** `code`\n\n"
+        "| Col A | Col B |\n"
+        "|---|---|\n"
+        "| 1 | 2 |\n\n"
+        "```python\nprint('hi')\n```\n"
+    )
+    _populate_structured_body(box, md)
+    assert box.get_first_child() is not None

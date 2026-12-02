@@ -52,7 +52,7 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/coffee_ai_panel"]
-omit = ["tests/*", "src/coffee_ai_panel/ui/windows_app.py"]
+omit = ["tests/*", "*/coffee_ai_panel/ui/windows_app.py"]
 
 [tool.coverage.report]
 fail_under = 80
