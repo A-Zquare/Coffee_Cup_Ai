@@ -30,6 +30,7 @@ _CSS_LOADED = False
 _STYLE_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 _DONATE_QR_PATH = Path(__file__).resolve().parent / "assets" / "donate-upi-qr.png"
 _UPI_ID = "adithyen@kotakbank"
+_REPO_URL = "https://github.com/A-Zquare/Coffee_Cup_Ai"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
 MAX_VISIBLE_MESSAGES = 50
 
@@ -686,8 +687,8 @@ class AssistantWindow(Adw.ApplicationWindow):
     # Settings & Memory Review Dialog
     def _open_settings_dialog(self) -> None:
         if self._settings_dialog is None:
-            dialog = Adw.Window(title=_("Provider & Memory"), transient_for=self, modal=True)
-            dialog.set_default_size(390, 540)
+            dialog = Adw.Window(title=_("Settings"), transient_for=self, modal=True)
+            dialog.set_default_size(400, 490)
             dialog.connect("close-request", lambda d: d.set_visible(False) or True)
 
             toast_overlay = Adw.ToastOverlay()
@@ -696,19 +697,37 @@ class AssistantWindow(Adw.ApplicationWindow):
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
             toast_overlay.set_child(outer)
 
+            stack = Gtk.Stack()
+            stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+            stack.set_vexpand(True)
+
+            switcher = Gtk.StackSwitcher()
+            switcher.set_stack(stack)
+
             header = Adw.HeaderBar()
+            header.set_title_widget(switcher)
             outer.append(header)
+            outer.append(stack)
 
-            body_scroll = Gtk.ScrolledWindow()
-            body_scroll.set_vexpand(True)
-            outer.append(body_scroll)
+            def _make_tab_page() -> tuple[Gtk.ScrolledWindow, Gtk.Box]:
+                scroll = Gtk.ScrolledWindow()
+                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+                scroll.set_vexpand(True)
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+                for setter in (
+                    box.set_margin_top,
+                    box.set_margin_bottom,
+                    box.set_margin_start,
+                    box.set_margin_end,
+                ):
+                    setter(12)
+                scroll.set_child(box)
+                return scroll, box
 
-            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            body.set_margin_top(12)
-            body.set_margin_bottom(12)
-            body.set_margin_start(12)
-            body.set_margin_end(12)
-            body_scroll.set_child(body)
+            provider_scroll, provider_page = _make_tab_page()
+            memory_scroll, memory_page = _make_tab_page()
+            stack.add_titled(provider_scroll, "provider", _("Provider & Key"))
+            stack.add_titled(memory_scroll, "memory", _("Memory & App"))
 
             provider_labels = [preset.display_name for preset in PROVIDER_CATALOG]
             provider_combo = Gtk.DropDown.new_from_strings(provider_labels)
@@ -897,6 +916,12 @@ class AssistantWindow(Adw.ApplicationWindow):
             donate_btn.add_css_class("suggested-action")
             donate_btn.connect("clicked", lambda _b: self._open_donate_dialog())
 
+            source_btn = Gtk.Button(label=_("Source Code (GitHub)"))
+            source_btn.connect(
+                "clicked",
+                lambda _b: Gtk.show_uri(dialog, _REPO_URL, Gdk.CURRENT_TIME),
+            )
+
             quit_row = Gtk.Button(label=_("Quit Background Service"))
             quit_row.add_css_class("destructive-action")
             quit_row.connect("clicked", self._on_quit_clicked)
@@ -909,13 +934,9 @@ class AssistantWindow(Adw.ApplicationWindow):
             ):
                 mem_card.append(widget)
 
-            for widget in (
-                provider_card,
-                mem_card,
-                donate_btn,
-                quit_row,
-            ):
-                body.append(widget)
+            provider_page.append(provider_card)
+            for widget in (mem_card, donate_btn, source_btn, quit_row):
+                memory_page.append(widget)
 
             self._settings_refresh = _refresh_settings_state
             self._settings_dialog = dialog

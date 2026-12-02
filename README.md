@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
+**Coffee AI** is an open-source, memory-optimized desktopAI Assistant for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support). Bring your own free API key and get answers in seconds directly from your top panel.
 
 ---
 
@@ -26,7 +26,7 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 | Top-Right Control-Center-Style Popup | Clean Chat History & Summary |
 |---|---|
-| <img src="docs/assets/coffee-popup-preview.jpg" alt="Coffee AI Popup" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
+| <img src="docs/assets/coffee-popup-preview.jpg" alt="CoffeeAI Assistant" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
 
 ---
 
@@ -42,8 +42,12 @@ sudo apt install ./coffee-ai-panel_0.1.0_all.deb
 # Reinstall / update the same version
 sudo apt install --reinstall ./coffee-ai-panel_0.1.0_all.deb
 
-# Uninstall (automatically stops the app, removes the shortcut, and disables the panel extension)
+# Uninstall (removes app, background service, shortcut, and panel extension)
 sudo apt remove coffee-ai-panel
+
+# If the panel icon was still cached in GNOME Shell on Wayland:
+gnome-extensions disable coffe-cup-ai@io.github.coffe-cup-ai 2>/dev/null || true
+pkill -f coffe-cup-ai || true
 
 # Uninstall + remove system config
 sudo apt purge coffee-ai-panel
@@ -125,4 +129,8 @@ We are actively looking for contributors! Whether you want to improve **GNOME Sh
 
 If **Coffee AI** saves you time while studying or coding, you can support the project via UPI:
 
-- **UPI ID:** `adithyen@kotakbank`
+- **UPI ID:** `6382841307@kotakbank`
+
+<p align="center">
+  <img src="docs/assets/donate-upi-qr.png" alt="Buy Me a Coffee UPI QR Code" width="180"/>
+</p>

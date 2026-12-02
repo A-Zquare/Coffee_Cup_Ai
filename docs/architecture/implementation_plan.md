@@ -26,7 +26,7 @@ All components follow the rules in [`.agents/skills/`](../../.agents/skills) and
 
 ### Top-Navbar Popup Icon & Dropdown Panel UX
 - **Top Navbar Icon (`extension/extension.js`)**:
-  - Registers exactly one indicator button in `Main.panel` (right/status box) with an AI popup icon and tooltip.
+  - Registers exactly one indicator button in `Main.panel` (right/status box) with anAI Assistant icon and tooltip.
   - **Left-click**: probes `$XDG_RUNTIME_DIR/coffe-cup-ai.sock` (with PID/lock check). If running, sends `{"type": "toggle"}` (focus/show near top bar, or hide if already focused); if not running, launches `io.github.coffe-cup-ai` via registered desktop entry (`Gio.AppInfo` / `Gio.Subprocess`).
   - **Right-click**: opens popup menu with `New Conversation` (`{"type": "new_conversation"}`) and `Quit Assistant` (`{"type": "quit"}`).
   - **Disable**: removes panel button cleanly without terminating a running assistant.

@@ -96,6 +96,7 @@ fi
 if [ -n "\${SUDO_USER:-}" ] && command -v gnome-shell >/dev/null 2>&1; then
     USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
     BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
+    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions enable '${EXT_UUID}'" >/dev/null 2>&1 || true
     su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
 from gi.repository import Gio
 
