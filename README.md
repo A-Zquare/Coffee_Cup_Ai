@@ -24,9 +24,9 @@ When you're deep in coding or studying and hit a quick question, opening a brows
 
 ## 📸 Screenshots
 
-| Top-Right Control-Center-Style Popup | Clean Chat History & Summary |
+| Home Popup UI | Provider & API Key Settings |
 |---|---|
-| <img src="docs/assets/coffee-popup-preview.jpg" alt="Coffee AI Assistant" width="420"/> | <img src="docs/assets/coffee-history-preview.png" alt="Coffee AI History" width="320"/> |
+| <img src="docs/assets/coffee-popup-preview.png" alt="Coffee AI Home Popup" width="380"/> | <img src="docs/assets/coffee-settings-preview.png" alt="Coffee AI Settings" width="380"/> |
 
 ---
 

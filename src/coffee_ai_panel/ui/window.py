@@ -180,7 +180,6 @@ class AssistantWindow(Adw.ApplicationWindow):
         load_css_once()
         self._vm = view_model
         self._allow_quit = False
-        self._is_popout = False
         self._search_timeout_id: int = 0
         self._scroll_idle_id: int = 0
         self._scroll_timeout_id: int = 0
@@ -233,11 +232,6 @@ class AssistantWindow(Adw.ApplicationWindow):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         header.add_css_class("mini-ai-header")
 
-        drag_click = Gtk.GestureClick()
-        drag_click.set_button(1)
-        drag_click.connect("pressed", self._on_header_pressed)
-        header.add_controller(drag_click)
-
         self.coffee_pet = CoffeePetWidget(on_pet=self._on_pet_coffee)
 
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -264,11 +258,6 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.donate_button.set_tooltip_text(_("Buy Me a Coffee (UPI)"))
         self.donate_button.connect("clicked", lambda _b: self._open_donate_dialog())
 
-        self.popout_button = Gtk.Button(icon_name="window-new-symbolic")
-        self.popout_button.add_css_class("flat")
-        self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
-        self.popout_button.connect("clicked", self._on_popout_clicked)
-
         self.settings_button = Gtk.Button(icon_name="emblem-system-symbolic")
         self.settings_button.add_css_class("flat")
         self.settings_button.set_tooltip_text(_("Provider & Memory Settings (Ctrl+,)"))
@@ -284,40 +273,12 @@ class AssistantWindow(Adw.ApplicationWindow):
             title_box,
             self.spinner,
             self.donate_button,
-            self.popout_button,
             self.settings_button,
             hide_btn,
         ):
             header.append(widget)
 
         root.append(header)
-
-    def _on_header_pressed(
-        self, gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
-    ) -> None:
-        if not self._is_popout:
-            return
-        surface = self.get_surface()
-        display = Gdk.Display.get_default()
-        seat = display.get_default_seat() if display is not None else None
-        device = seat.get_pointer() if seat is not None else None
-        if surface is not None and device is not None:
-            surface.begin_move(device, gesture.get_current_button(), x, y, Gdk.CURRENT_TIME)
-
-    def _on_popout_clicked(self, _btn: Gtk.Button) -> None:
-        self._is_popout = not self._is_popout
-        if self._is_popout:
-            self.set_resizable(True)
-            self.set_decorated(True)
-            self.set_default_size(680, 720)
-            self.popout_button.set_icon_name("view-restore-symbolic")
-            self.popout_button.set_tooltip_text(_("Pin back to top-right popup"))
-        else:
-            self.set_default_size(520, 680)
-            self.set_decorated(False)
-            self.set_resizable(False)
-            self.popout_button.set_icon_name("window-new-symbolic")
-            self.popout_button.set_tooltip_text(_("Pop out as resizable window"))
 
     def _on_pet_coffee(self) -> None:
         self._toast_overlay.add_toast(Adw.Toast(title=_("Coffee is awake and ready to help!")))
@@ -687,7 +648,12 @@ class AssistantWindow(Adw.ApplicationWindow):
     # Settings & Memory Review Dialog
     def _open_settings_dialog(self) -> None:
         if self._settings_dialog is None:
-            dialog = Adw.Window(title=_("Settings"), transient_for=self, modal=True)
+            dialog = Adw.Window(
+                title=_("Settings"),
+                transient_for=self,
+                modal=False,
+                resizable=False,
+            )
             dialog.set_default_size(400, 490)
             dialog.connect("close-request", lambda d: d.set_visible(False) or True)
 
@@ -950,7 +916,8 @@ class AssistantWindow(Adw.ApplicationWindow):
         if self._donate_dialog is None:
             dialog = Adw.Window(
                 transient_for=self,
-                modal=True,
+                modal=False,
+                resizable=False,
                 title=_("Buy Me a Coffee"),
                 default_width=320,
                 default_height=360 if _DONATE_QR_PATH.exists() else 210,
