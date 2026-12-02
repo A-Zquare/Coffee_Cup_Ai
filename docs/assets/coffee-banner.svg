@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" width="800" height="180">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1824"/>
+      <stop offset="50%" stop-color="#2b1f27"/>
+      <stop offset="100%" stop-color="#181820"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7ede2"/>
+      <stop offset="100%" stop-color="#dcc7b0"/>
+    </linearGradient>
+    <style>
+      .steam { animation: floatUp 2.4s ease-in-out infinite; }
+      .steam2 { animation: floatUp 2.4s ease-in-out 0.8s infinite; }
+      .steam3 { animation: floatUp 2.4s ease-in-out 1.6s infinite; }
+      .bob { animation: bobbing 3s ease-in-out infinite; }
+      @keyframes floatUp {
+        0% { transform: translateY(4px); opacity: 0.2; }
+        50% { transform: translateY(-4px); opacity: 0.95; }
+        100% { transform: translateY(-10px); opacity: 0.1; }
+      }
+      @keyframes bobbing {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-4px); }
+      }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="800" height="180" rx="18" fill="url(#bg)"/>
+  <g class="bob" transform="translate(54, 34)">
+    <path class="steam" d="M36 30 C32 22, 40 16, 36 8" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
+    <path class="steam2" d="M52 28 C48 20, 56 14, 52 6" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
+    <path class="steam3" d="M68 30 C64 22, 72 16, 68 8" fill="none" stroke="#f5cba7" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M78 48 A13 13 0 0 1 78 74" fill="none" stroke="url(#cup)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M24 40 H78 V70 A18 18 0 0 1 60 88 H42 A18 18 0 0 1 24 70 Z" fill="url(#cup)"/>
+    <ellipse cx="51" cy="42" rx="23" ry="5.5" fill="#6f3e22"/>
+    <circle cx="42" cy="62" r="3.8" fill="#2d190e"/>
+    <circle cx="60" cy="62" r="3.8" fill="#2d190e"/>
+    <ellipse cx="35" cy="69" rx="3.8" ry="2" fill="#e87e75" opacity="0.7"/>
+    <ellipse cx="67" cy="69" rx="3.8" ry="2" fill="#e87e75" opacity="0.7"/>
+  </g>
+  <text x="190" y="82" fill="#f7f2ec" font-family="Inter, Segoe UI, sans-serif" font-size="38" font-weight="800">Coffee AI</text>
+  <text x="190" y="114" fill="#c9bed8" font-family="Inter, Segoe UI, sans-serif" font-size="16">Lightweight top-panel AI popup for Linux (GNOME &amp; Tray) &amp; Windows — Bring Your Own API Key</text>
+  <rect x="190" y="130" width="120" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
+  <text x="250" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Low Memory</text>
+  <rect x="322" y="130" width="142" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
+  <text x="393" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Clean Architecture</text>
+  <rect x="476" y="130" width="136" height="24" rx="12" fill="#6b5ce7" opacity="0.3"/>
+  <text x="544" y="146" text-anchor="middle" fill="#d7ceff" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">SQLite FTS5</text>
+</svg>

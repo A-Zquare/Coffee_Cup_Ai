@@ -1,52 +1,106 @@
-# Mini AI in Panel
+<p align="center">
+  <img src="docs/assets/coffee-banner.svg" alt="Coffee AI Animated Banner" width="100%"/>
+</p>
 
-![GitHub last commit](https://img.shields.io/github/last-commit/billa/REPOSE/Mini-Ai-in-panel?color=lightgrey "GitHub last commit")
-![License](https://img.shields.io/badge/license-MIT-green "License: MIT")
-![Python](https://img.shields.io/badge/python-3.12+-blue "Python 3.12+")
+<p align="center">
+  <a href="https://github.com/A-Zquare/Coffee_Cup_Ai/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/A-Zquare/Coffee_Cup_Ai/ci.yml?style=for-the-badge&label=CI" alt="CI"/></a>
+  <a href="https://github.com/A-Zquare/Coffee_Cup_Ai/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/A-Zquare/Coffee_Cup_Ai/release.yml?style=for-the-badge&label=Release%20Builds" alt="Release"/></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/GTK4-Libadwaita-4A86CF?style=for-the-badge&logo=gnome&logoColor=white" alt="GTK4"/>
+  <img src="https://img.shields.io/badge/Windows-PySide6-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"/>
+  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
+</p>
 
-A lightweight, open-source GNOME Shell top-panel AI popup for Linux (GNOME 42–47). Click the top-right panel icon to open a compact Quick-Settings-style AI popup, paste your own API key directly inside the app, and chat in real time without opening a browser tab.
+**Coffee AI** is an open-source, memory-optimized desktop AI popup for **Linux** (`.deb` / `.flatpak` with GNOME 42–47 top-panel integration + non-GNOME tray support) and **Windows** (`CoffeeAI.exe`). Bring your own API key and chat directly from your system panel without opening browser tabs.
 
-## Table of Contents
+---
 
-- [Highlights](#highlights)
-- [Install](#install)
-- [Supported Providers](#supported-providers)
-- [Contributing](#contributing)
-- [License](#license)
+## Screenshots
 
-## Highlights
+| Top-Right Control-Center-Style Popup | Recent (Last 6) & Full Chat History |
+|---|---|
+| ![Coffee AI Popup](docs/assets/coffee-popup-preview.jpg) | ![Coffee AI History](docs/assets/coffee-history-preview.png) |
 
-- **Quick-Settings-Style Top Panel Popup**: Anchors right below the top-right GNOME panel (`420×640`, borderless rounded dark card) on GNOME 42–47 (X11 & Wayland).
-- **Bring Your Own API Key (In-App Setup)**: Paste your API key directly in the welcome card or Settings (`Ctrl+,`) for **Groq**, **NVIDIA NIM**, **Google Gemini**, or **OpenAI**. Keys are stored in **GNOME Keyring** (with automatic `0600` encrypted vault fallback if Keyring is unavailable).
-- **Memory-Optimized Architecture**:
-  - Pooled `httpx.AsyncClient` connections with bounded keep-alive (`max_connections=4`).
-  - Bounded SQLite WAL page cache (`cache_size=-2000`, `journal_size_limit=4MB`) with FTS5 full-text search.
-  - Capped visible chat bubble rendering (`60` latest messages) and automatic GC on hide.
-- **Instant History & Search**: Dedicated **New**, **Recent**, **Old**, and **Search** tabs (`Ctrl+K`) plus automatic 3-tier long-term memory.
+---
 
-## Install
+## Install (No Repo Clone Required)
 
+Download the installer for your OS from the [**GitHub Releases**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases) page:
+
+### Ubuntu / Debian (`.deb`)
 ```bash
-./scripts/install.sh --start
+sudo apt install ./coffee-ai-panel_0.1.0_all.deb
+```
+- **GNOME Shell 42–47:** Automatically installs the top-panel extension and binds **`Ctrl+Alt+C`**. Log out and back in once on Wayland to activate the panel icon.
+- **KDE / XFCE / Cinnamon:** Automatically enables the system-tray Coffee icon and `coffe-cup-ai --toggle`.
+
+### Universal Linux (`.flatpak`)
+```bash
+flatpak install ./coffee-ai-panel.flatpak
 ```
 
-Then activate the top-bar icon:
-- **X11**: press `Alt+F2`, type `r`, and press `Enter`.
-- **Wayland**: log out and log back in once.
+### Windows (`CoffeeAI.exe`)
+Download **`CoffeeAI.exe`** from GitHub Releases and double-click to launch Coffee in your Windows system tray.
 
-Or launch anytime from the App Grid (**Mini AI Assistant**) or terminal (`coffe-cup-ai`).
+---
 
-## Supported Providers
+## Features
 
-| Provider | API Key Source | Default Model |
-|---|---|---|
-| **Groq** | `console.groq.com/keys` | `llama-3.1-8b-instant` |
-| **NVIDIA NIM** | `build.nvidia.com` | `google/gemma-3-4b-it` |
-| **Google Gemini** | `aistudio.google.com/apikey` | `gemini-2.5-flash` |
-| **OpenAI** | `platform.openai.com/api-keys` | `gpt-4o-mini` |
+- **Animated Coffee Pet & Pouring Loader:** 24 FPS Cairo companion (`CoffeePetWidget` + `CoffeePourLoader`) with 0% CPU when hidden.
+- **Bring Your Own API Key (Encrypted Local Vault):** Inline first-run setup for **Groq**, **NVIDIA NIM**, **Google Gemini**, and **OpenAI** — no OS keyring password prompts.
+- **Structured Markdown Output:** Renders tables (`Gtk.Grid`), code blocks, headings, and lists cleanly with 1-click Copy.
+- **Memory-Optimized Core:** Bounded `httpx.AsyncClient` connection pool, SQLite WAL with `cache_size=-2000` + `PRAGMA shrink_memory`, `malloc_trim(0)` on hide, and capped visible message widgets.
+- **3-Tier Memory & FTS5 Search:** Working memory, conversation summaries, and SQLite FTS5 full-text search across **Recent** (last 6), **Chats** (all history), and **Search**.
 
-## Uninstall
+---
 
-```bash
-./scripts/uninstall.sh
+## Clean Architecture
+
+Coffee AI separates pure domain logic from infrastructure and OS-specific UI shells so Linux (GTK4) and Windows (PySide6) share the exact same core:
+
+```mermaid
+flowchart TB
+    UI_LINUX["GTK4 / Libadwaita UI + GNOME Extension<br/>(window.py, coffee_pet.py, extension/)"]
+    UI_WIN["Windows PySide6 Tray UI<br/>(windows_app.py)"]
+    APP["Application Layer<br/>(ChatService, ConversationService, SearchService, MemoryService, OptimisticStateCoordinator)"]
+    PORTS["Application Ports (Protocols)<br/>(AIProviderProtocol, RepoProtocols, SecretStoreProtocol)"]
+    DOMAIN["Pure Domain Layer<br/>(Conversation, Message, LongTermMemory, TokenBudget, PROVIDER_CATALOG)"]
+    INFRA["Infrastructure Layer<br/>(SQLite WAL + FTS5, HTTPX Providers, Encrypted Secrets, Unix IPC)"]
+
+    UI_LINUX --> APP
+    UI_WIN --> APP
+    APP --> PORTS
+    APP --> DOMAIN
+    INFRA -. implements .-> PORTS
+    INFRA --> DOMAIN
 ```
+
+### Repository Structure
+
+```text
+src/coffee_ai_panel/
+├── domain/           # Pure dataclasses, enums, TokenBudget, PROVIDER_CATALOG, exceptions
+├── application/      # Use-case services, 3-tier MemoryService, OptimisticStateCoordinator, ports
+├── infrastructure/
+│   ├── db/           # SQLite WAL connection manager, migrations, FTS5 repositories
+│   ├── providers/    # Pooled HTTPX SSE adapters (Groq, NVIDIA NIM, Gemini, OpenAI)
+│   ├── secrets/      # 0600 Fernet encrypted local vault + log redaction
+│   └── ipc/          # Async Unix domain socket server/client (--toggle, hide, quit)
+└── ui/
+    ├── window.py     # GTK4/Libadwaita popup, Markdown table/code renderer, rename/delete
+    ├── coffee_pet.py # Cairo CoffeePetWidget & CoffeePourLoader animations
+    ├── tray.py       # DBus StatusNotifierItem fallback for non-GNOME Linux desktops
+    └── windows_app.py# Windows PySide6 system-tray popup
+extension/            # GNOME Shell 42–44 (legacy) & 45–47 (ESM) top-panel extensions
+scripts/build-deb.sh  # Standalone .deb package builder
+```
+
+---
+
+## Support & Contribute
+
+If **Coffee AI** saves you time, please consider supporting the project:
+
+- **Star this repository** on GitHub to help others find it!
+- **Contribute code, bug reports, or UI ideas** — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Share** it with friends on Ubuntu, Fedora, Arch, or Windows!

@@ -186,8 +186,7 @@ export default class MiniAIPanelExtension extends Extension {
 
     triggerAssistant(command) {
         const now = GLib.get_monotonic_time();
-        if (command === 'toggle' && this._lastToggle && now - this._lastToggle < 250000)
-            return;
+        if (command === 'toggle' && this._lastToggle && now - this._lastToggle < 250000) return;
         this._lastToggle = now;
         if (this.sendIfRunning(command)) return;
         try {

@@ -93,7 +93,7 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
 
-if [ -n "\${SUDO_USER:-}" ]; then
+if [ -n "\${SUDO_USER:-}" ] && command -v gnome-shell >/dev/null 2>&1; then
     USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
     BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
     su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'

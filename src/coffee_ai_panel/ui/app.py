@@ -237,6 +237,16 @@ class AssistantApplication(Adw.Application):
         if self._ipc_server is None:
             self._ipc_server = IPCServer(on_command=self._handle_ipc_command)
             self._bridge.submit(self._ipc_server.start())
+        is_gnome = "gnome" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+        if not is_gnome and self._tray is None:
+            self._tray = StatusNotifierTray(on_command=self._dispatch_ipc_on_main)
+            self._tray.start()
+            self._vm.connect(
+                "notify::is-busy",
+                lambda vm, _p: self._tray.set_thinking(bool(vm.props.is_busy))
+                if self._tray is not None
+                else None,
+            )
 
         if self._window is None:
             self._window = AssistantWindow(self, self._vm)
