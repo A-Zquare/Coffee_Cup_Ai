@@ -25,7 +25,7 @@
 
 ## Install (No Repo Clone Required)
 
-Download the installer for your OS from the [**GitHub Releases**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases) page:
+Download the ready-to-install file for your OS directly from [**Releases (`v0.1.0`)**](https://github.com/A-Zquare/Coffee_Cup_Ai/releases/tag/v0.1.0) (all releases: [github.com/A-Zquare/Coffee_Cup_Ai/releases](https://github.com/A-Zquare/Coffee_Cup_Ai/releases)):
 
 ### Ubuntu / Debian (`.deb`)
 ```bash

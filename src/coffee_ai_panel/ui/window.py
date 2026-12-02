@@ -821,22 +821,31 @@ class AssistantWindow(Adw.ApplicationWindow):
 
             security_note = Gtk.Label(
                 label=_(
-                    "API keys are saved encrypted locally on your device (no password prompt)."
+                    "Saved encrypted locally on your device — no OS password prompt."
                 ),
                 xalign=0,
             )
             security_note.set_wrap(True)
             security_note.add_css_class("mini-ai-security-note")
 
+            sec1_hdr = Gtk.Label(label=_("1. AI Provider & Model"), xalign=0)
+            sec1_hdr.add_css_class("mini-ai-title")
+
+            sec2_hdr = Gtk.Label(label=_("2. Your API Key"), xalign=0)
+            sec2_hdr.add_css_class("mini-ai-title")
+
             provider_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             provider_card.add_css_class("mini-ai-settings-card")
             for widget in (
-                Gtk.Label(label=_("AI Provider"), xalign=0),
+                sec1_hdr,
+                Gtk.Label(label=_("Provider"), xalign=0),
                 provider_combo,
                 hint_label,
                 Gtk.Label(label=_("Model"), xalign=0),
                 model_combo,
                 model_entry,
+                Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL),
+                sec2_hdr,
                 key_status_label,
                 key_entry,
                 security_note,
@@ -844,11 +853,24 @@ class AssistantWindow(Adw.ApplicationWindow):
             ):
                 provider_card.append(widget)
 
+            sec3_hdr = Gtk.Label(label=_("3. Memory & Background Service"), xalign=0)
+            sec3_hdr.add_css_class("mini-ai-title")
+
+            mem_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            mem_card.add_css_class("mini-ai-settings-card")
+
             auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            auto_row.append(
-                Gtk.Label(label=_("Automatic Long-Term Memory"), hexpand=True, xalign=0)
+            auto_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            auto_text.append(Gtk.Label(label=_("Automatic Long-Term Memory"), xalign=0))
+            auto_sub = Gtk.Label(
+                label=_("Remembers helpful preferences across conversations"),
+                xalign=0,
             )
+            auto_sub.add_css_class("mini-ai-row-subtitle")
+            auto_text.append(auto_sub)
+            auto_row.append(auto_text)
             auto_switch = Gtk.Switch(active=bool(self._vm.props.auto_memory_enabled))
+            auto_switch.set_valign(Gtk.Align.CENTER)
             auto_switch.connect(
                 "notify::active", lambda sw, _p: self._vm.set_auto_memory(sw.get_active())
             )
@@ -867,10 +889,16 @@ class AssistantWindow(Adw.ApplicationWindow):
             quit_row.connect("clicked", self._on_quit_clicked)
 
             for widget in (
-                provider_card,
+                sec3_hdr,
                 auto_row,
                 Gtk.Label(label=_("Stored Long-Term Memories"), xalign=0),
                 mem_scroll,
+            ):
+                mem_card.append(widget)
+
+            for widget in (
+                provider_card,
+                mem_card,
                 quit_row,
             ):
                 body.append(widget)
