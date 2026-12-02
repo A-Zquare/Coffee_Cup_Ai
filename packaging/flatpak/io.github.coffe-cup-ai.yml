@@ -19,7 +19,7 @@ modules:
         - --share=network
     build-commands:
       - pip3 install --prefix=${FLATPAK_DEST} --no-build-isolation -r packaging/flatpak/requirements.txt
-      - pip3 install --prefix=${FLATPAK_DEST} --no-build-isolation --no-deps .
+      - pip3 install --prefix=${FLATPAK_DEST} --no-deps .
       - install -Dm644 packaging/io.github.coffe-cup-ai.desktop ${FLATPAK_DEST}/share/applications/io.github.coffe-cup-ai.desktop
       - install -Dm644 packaging/io.github.coffe-cup-ai.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.coffe-cup-ai.svg
       - cp -r migrations ${FLATPAK_DEST}/share/coffe-cup-ai-migrations
