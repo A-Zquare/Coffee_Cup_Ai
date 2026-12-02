@@ -1,0 +1,4 @@
+# GitHub Sponsor button configuration
+# Shows the "Sponsor" button on the repository header & sidebar
+custom: ["https://github.com/A-Zquare/Coffee_Cup_Ai/blob/main/DONATE.md"]
+# buy_me_a_coffee: your_username
