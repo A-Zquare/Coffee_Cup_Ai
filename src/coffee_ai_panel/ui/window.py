@@ -404,6 +404,7 @@ class AssistantWindow(Adw.ApplicationWindow):
 
     def _build_chat_area(self, root: Gtk.Box) -> None:
         self.chat_scroll = Gtk.ScrolledWindow()
+        self.chat_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.chat_scroll.set_vexpand(True)
         self.chat_scroll.set_hexpand(True)
         self.chat_scroll.add_css_class("mini-ai-chat-scroll")
