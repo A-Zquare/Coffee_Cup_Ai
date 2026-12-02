@@ -318,10 +318,10 @@ class AssistantApplication(Adw.Application):
         if self._db_manager is not None:
             try:
                 self._db_manager.get_connection().execute("PRAGMA shrink_memory")
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug("SQLite shrink_memory skipped: %s", exc)
         gc.collect()
         try:
             ctypes.CDLL("libc.so.6").malloc_trim(0)
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).debug("malloc_trim skipped: %s", exc)

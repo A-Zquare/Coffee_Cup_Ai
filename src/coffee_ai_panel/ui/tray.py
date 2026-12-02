@@ -218,8 +218,8 @@ class StatusNotifierTray:
                 "NewIcon",
                 None,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).debug("NewIcon emit skipped: %s", exc)
 
     def stop(self) -> None:
         """Unregister exported DBus objects and stop any animation timer."""

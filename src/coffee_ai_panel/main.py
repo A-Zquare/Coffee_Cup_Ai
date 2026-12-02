@@ -45,8 +45,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             send_ipc_command("toggle")
             return 0
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+
+            logging.getLogger(__name__).debug("IPC toggle fallback to launch: %s", exc)
 
     from gi.repository import GLib
     GLib.set_prgname("io.github.coffe-cup-ai")

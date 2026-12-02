@@ -291,7 +291,10 @@ class CoffeeWindowsPopup(QWidget):
         lbl.setStyleSheet(f"background: {bg}; border-radius: 12px; padding: 9px 12px;")
         self._chat_layout.insertWidget(self._chat_layout.count() - 1, lbl)
         QTimer.singleShot(
-            30, lambda: self._scroll.verticalScrollBar().setValue(self._scroll.verticalScrollBar().maximum())
+            30,
+            lambda: self._scroll.verticalScrollBar().setValue(
+                self._scroll.verticalScrollBar().maximum()
+            ),
         )
         return lbl
 

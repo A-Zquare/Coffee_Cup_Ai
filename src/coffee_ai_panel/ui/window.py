@@ -825,7 +825,9 @@ class AssistantWindow(Adw.ApplicationWindow):
             btn_row.append(clear_key_btn)
 
             security_note = Gtk.Label(
-                label=_("API keys are saved encrypted locally on your device (no password prompt)."),
+                label=_(
+                    "API keys are saved encrypted locally on your device (no password prompt)."
+                ),
                 xalign=0,
             )
             security_note.set_wrap(True)
