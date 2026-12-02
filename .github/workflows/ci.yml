@@ -50,5 +50,5 @@ jobs:
       - name: Flatpak-builder smoke check
         run: |
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak-builder --force-clean --install-deps-from=flathub --repo=repo build-dir packaging/flatpak/io.github.coffe-cup-ai.yml
+          flatpak-builder --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=repo build-dir packaging/flatpak/io.github.coffe-cup-ai.yml
           flatpak-builder --run build-dir packaging/flatpak/io.github.coffe-cup-ai.yml coffe-cup-ai --help || true
