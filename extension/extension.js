@@ -189,10 +189,10 @@ export default class MiniAIPanelExtension extends Extension {
         this._lastToggle = now;
         if (this.sendIfRunning(command)) return;
         try {
-            const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
-            if (appInfo) { appInfo.launch([], null); return; }
             const bin = GLib.find_program_in_path('coffe-cup-ai') || GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
-            Gio.Subprocess.new([bin], Gio.SubprocessFlags.NONE);
+            if (bin && GLib.file_test(bin, GLib.FileTest.IS_EXECUTABLE)) { Gio.Subprocess.new([bin], Gio.SubprocessFlags.NONE); return; }
+            const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
+            if (appInfo) appInfo.launch([], null);
         } catch (err) { console.error(`Coffee AI launch failed: ${err}`); }
     }
 }

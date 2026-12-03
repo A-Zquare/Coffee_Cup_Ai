@@ -144,6 +144,7 @@ class AssistantViewModel(GObject.Object):
         self.props.active_tab = ConversationBucket.RECENT.value
         self.props.dropdown_open = True
         self._refresh_recent()
+        self.load_todos()
 
     def open_old_panel(self) -> None:
         """Handle clicking the Old button."""
@@ -156,6 +157,7 @@ class AssistantViewModel(GObject.Object):
         """Increase page window and reload recent conversations."""
         self._recent_limit += PAGE_SIZE
         self._refresh_recent()
+        self.load_todos()
 
     def load_more_old(self) -> None:
         """Increase page window and reload old conversations."""
@@ -341,6 +343,7 @@ class AssistantViewModel(GObject.Object):
 
     def _refresh_after_delete(self) -> None:
         self._refresh_recent()
+        self.load_todos()
         self._refresh_old()
 
     def _refresh_recent(self) -> None:
@@ -417,6 +420,7 @@ class AssistantViewModel(GObject.Object):
         if error_msg:
             self.props.error_text = error_msg
         self._refresh_recent()
+        self.load_todos()
 
     def _emit_lists_changed(self) -> None:
         for cb in self._on_lists_changed:

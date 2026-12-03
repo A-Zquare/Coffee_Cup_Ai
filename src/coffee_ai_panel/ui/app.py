@@ -7,6 +7,7 @@ import gc
 import json
 import logging
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -67,11 +68,14 @@ def _default_config_dir() -> Path:
 
 def _default_migrations_dir() -> Path:
     pkg_local = Path(__file__).resolve().parents[3] / "migrations"
-    if pkg_local.is_dir():
-        return pkg_local
-    sys_dir = Path("/usr/share/coffee-ai-panel/migrations")
-    if sys_dir.is_dir():
-        return sys_dir
+    for candidate in (
+        pkg_local,
+        Path("/app/share/coffe-cup-ai-migrations"),
+        Path("/usr/share/coffee-ai-panel/migrations"),
+        Path(sys.prefix) / "share" / "coffe-cup-ai-migrations",
+    ):
+        if candidate.is_dir():
+            return candidate
     return pkg_local
 
 
@@ -177,7 +181,12 @@ class AssistantApplication(Adw.Application):
         conv_svc = ConversationService(conv_repo, optimistic)
         search_svc = SearchService(search_repo)
         self._chat_svc = ChatService(
-            optimistic, memory_svc, provider, conv_repo, mcp_registry=mcp_registry
+            optimistic,
+            memory_svc,
+            provider,
+            conv_repo,
+            mcp_registry=mcp_registry,
+            todo_service=todo_svc,
         )
         self._chat_svc.redact_secrets_outbound = (
             profile_repo.get("redact_secrets_outbound", "1") != "0"

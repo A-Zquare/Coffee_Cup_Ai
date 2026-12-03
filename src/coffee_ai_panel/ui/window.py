@@ -13,6 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
+from coffee_ai_panel.application.services import strip_todo_action_tags  # noqa: E402
 from coffee_ai_panel.domain.models import (  # noqa: E402
     PROVIDER_CATALOG,
     Conversation,
@@ -624,7 +625,7 @@ class AssistantWindow(Adw.ApplicationWindow):
             self.spinner.stop()
             self.model_pill_button.set_label(self._ready_subtitle())
             if self._active_stream_label is not None and self._active_stream_chunks:
-                full = "".join(self._active_stream_chunks)
+                full = strip_todo_action_tags("".join(self._active_stream_chunks))
                 bubble = self._active_stream_label.get_parent()
                 if isinstance(bubble, Gtk.Box):
                     bubble.remove(self._active_stream_label)

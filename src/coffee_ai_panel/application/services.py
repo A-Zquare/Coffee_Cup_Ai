@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 import logging
+import re
 import time
 from collections.abc import Callable
 
@@ -29,6 +31,32 @@ from coffee_ai_panel.domain.models import (
 )
 
 RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000  # 7 days
+_ADD_TODO_TAG_RE = re.compile(r"\[ADD_TODO:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]", re.IGNORECASE)
+
+
+def strip_todo_action_tags(text: str) -> str:
+    """Remove internal [ADD_TODO: ...] tags from assistant-visible text."""
+    return _ADD_TODO_TAG_RE.sub("", text).strip()
+
+
+def parse_todo_action_tags(text: str) -> list[tuple[str, int | None]]:
+    """Extract (title, due_at_ms) pairs from [ADD_TODO: title | YYYY-MM-DDTHH:MM] tags."""
+    items: list[tuple[str, int | None]] = []
+    for match in _ADD_TODO_TAG_RE.finditer(text):
+        title = match.group(1).strip()
+        raw_due = match.group(2).strip()
+        due_ms: int | None = None
+        if raw_due and raw_due.upper() != "NONE":
+            for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
+                try:
+                    dt = datetime.strptime(raw_due, fmt)
+                    due_ms = int(dt.timestamp() * 1000)
+                    break
+                except ValueError:
+                    continue
+        if title:
+            items.append((title, due_ms))
+    return items
 
 
 class ConversationService:
@@ -128,12 +156,14 @@ class ChatService:
         provider: AIProviderProtocol,
         conversation_repo: ConversationRepoProtocol,
         mcp_registry: Any = None,
+        todo_service: TodoService | None = None,
     ) -> None:
         self._optimistic = optimistic
         self._memory = memory_service
         self._provider = provider
         self._conv_repo = conversation_repo
         self._mcp_registry = mcp_registry
+        self._todo_svc = todo_service
         self.redact_secrets_outbound: bool = True
         self.private_chat_mode: bool = False
 
@@ -216,7 +246,17 @@ class ChatService:
                 chunks.append(full_text)
                 on_token(full_text)
 
-        assistant_text = "".join(chunks)
+        raw_assistant_text = "".join(chunks)
+        todo_actions = parse_todo_action_tags(raw_assistant_text)
+        assistant_text = strip_todo_action_tags(raw_assistant_text)
+        if todo_actions and self._todo_svc is not None:
+            for todo_title, due_ms in todo_actions:
+                await asyncio.to_thread(
+                    self._todo_svc.create_todo,
+                    todo_title,
+                    "",
+                    due_ms,
+                )
         saved_user_msg = await user_msg_task
         resolved_conv_id = saved_user_msg.conversation_id
         if on_conversation_ready is not None:

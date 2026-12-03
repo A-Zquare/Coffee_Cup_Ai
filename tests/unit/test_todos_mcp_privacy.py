@@ -123,3 +123,28 @@ def test_global_profile_summary_and_mcp_and_privacy(tmp_path: Path) -> None:
         assert "gsk_abcdef" not in md
     finally:
         manager.close_all()
+
+
+def test_parse_and_strip_todo_action_tags() -> None:
+    from coffee_ai_panel.application.services import (
+        parse_todo_action_tags,
+        strip_todo_action_tags,
+    )
+
+    reply = (
+        "Got it! I've set a reminder for tomorrow at 5 PM.\n"
+        "[ADD_TODO: Complete class work | 2026-12-04T17:00]"
+    )
+    items = parse_todo_action_tags(reply)
+    assert len(items) == 1
+    assert items[0][0] == "Complete class work"
+    assert items[0][1] is not None
+    cleaned = strip_todo_action_tags(reply)
+    assert cleaned == "Got it! I've set a reminder for tomorrow at 5 PM."
+
+
+def test_default_migrations_dir_resolves_without_name_error() -> None:
+    from coffee_ai_panel.ui.app import _default_migrations_dir
+
+    resolved = _default_migrations_dir()
+    assert resolved.name == "migrations"

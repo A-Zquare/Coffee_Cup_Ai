@@ -291,15 +291,16 @@ class MiniAIPanelLegacyExtension {
         if (this.sendIfRunning(command))
             return;
         try {
-            const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
-            if (appInfo) {
-                appInfo.launch([], null);
-                return;
-            }
             const binPath =
                 GLib.find_program_in_path('coffe-cup-ai') ||
                 GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'coffe-cup-ai']);
-            Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
+            if (binPath && GLib.file_test(binPath, GLib.FileTest.IS_EXECUTABLE)) {
+                Gio.Subprocess.new([binPath], Gio.SubprocessFlags.NONE);
+                return;
+            }
+            const appInfo = Gio.DesktopAppInfo.new(DESKTOP_ID);
+            if (appInfo)
+                appInfo.launch([], null);
         } catch (err) {
             logError(err, 'Mini AI launch failed');
         }
