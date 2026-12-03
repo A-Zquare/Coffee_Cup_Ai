@@ -42,6 +42,76 @@ _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
 MAX_VISIBLE_MESSAGES = 50
 
 
+class PromptComposerProxy:
+    """Switches seamlessly between single-line Gtk.Entry and multi-line scrollable TextView."""
+
+    def __init__(
+        self,
+        stack: Gtk.Stack,
+        single_entry: Gtk.Entry,
+        multi_view: Gtk.TextView,
+    ) -> None:
+        self._stack = stack
+        self._single = single_entry
+        self._multi = multi_view
+        self._syncing = False
+
+    def is_multi(self) -> bool:
+        return self._stack.get_visible_child_name() == "multi"
+
+    def get_text(self) -> str:
+        if self.is_multi():
+            buf = self._multi.get_buffer()
+            start, end = buf.get_bounds()
+            return buf.get_text(start, end, False)
+        return self._single.get_text()
+
+    def set_text(self, value: str) -> None:
+        self._syncing = True
+        try:
+            use_multi = "\n" in value or len(value) >= 40
+            self._single.set_text("" if use_multi else value)
+            self._multi.get_buffer().set_text(value if use_multi else "")
+            self._stack.set_visible_child_name("multi" if use_multi else "single")
+        finally:
+            self._syncing = False
+
+    def grab_focus(self) -> bool:
+        target: Gtk.Widget = self._multi if self.is_multi() else self._single
+        return bool(target.grab_focus())
+
+    def sync_from_single(self) -> None:
+        if self._syncing:
+            return
+        txt = self._single.get_text()
+        if "\n" in txt or len(txt) >= 40:
+            self._syncing = True
+            try:
+                self._multi.get_buffer().set_text(txt)
+                self._stack.set_visible_child_name("multi")
+                self._multi.grab_focus()
+                buf = self._multi.get_buffer()
+                buf.place_cursor(buf.get_end_iter())
+            finally:
+                self._syncing = False
+
+    def sync_from_multi(self) -> None:
+        if self._syncing:
+            return
+        buf = self._multi.get_buffer()
+        start, end = buf.get_bounds()
+        txt = buf.get_text(start, end, False)
+        if "\n" not in txt and len(txt) < 36:
+            self._syncing = True
+            try:
+                self._single.set_text(txt)
+                self._stack.set_visible_child_name("single")
+                self._single.grab_focus()
+                self._single.set_position(-1)
+            finally:
+                self._syncing = False
+
+
 def load_css_once() -> None:
     """Load the single application stylesheet once per display."""
     global _CSS_LOADED
@@ -365,24 +435,73 @@ class AssistantWindow(Adw.ApplicationWindow):
         composer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         composer.add_css_class("mini-ai-composer")
 
-        self.prompt_entry = Gtk.Entry()
-        self.prompt_entry.set_hexpand(True)
-        self.prompt_entry.add_css_class("mini-ai-prompt-entry")
-        self.prompt_entry.set_placeholder_text(_("Ask anything... (Enter to send)"))
-        self.prompt_entry.connect("activate", self._on_send_clicked)
+        stack = Gtk.Stack()
+        stack.set_vhomogeneous(False)
+        stack.set_hexpand(True)
+        stack.set_valign(Gtk.Align.CENTER)
+
+        single_entry = Gtk.Entry()
+        single_entry.set_hexpand(True)
+        single_entry.add_css_class("mini-ai-single-entry")
+        single_entry.set_placeholder_text(_("Ask anything... (Enter to send)"))
+        single_entry.connect("activate", self._on_send_clicked)
+
+        multi_view = Gtk.TextView()
+        multi_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        multi_view.set_accepts_tab(False)
+        multi_view.set_hexpand(True)
+        multi_view.set_top_margin(7)
+        multi_view.set_bottom_margin(7)
+        multi_view.set_left_margin(12)
+        multi_view.set_right_margin(12)
+        multi_view.add_css_class("mini-ai-prompt-entry")
+
+        key_ctrl = Gtk.EventControllerKey()
+
+        def _on_prompt_key(
+            _ctrl: Gtk.EventControllerKey,
+            keyval: int,
+            _keycode: int,
+            state: Gdk.ModifierType,
+        ) -> bool:
+            if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                if not bool(state & Gdk.ModifierType.SHIFT_MASK):
+                    self._on_send_clicked(multi_view)
+                    return True
+            return False
+
+        key_ctrl.connect("key-pressed", _on_prompt_key)
+        multi_view.add_controller(key_ctrl)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_size_request(-1, 96)
+        scroll.set_hexpand(True)
+        scroll.add_css_class("mini-ai-prompt-scroll")
+        scroll.set_child(multi_view)
+
+        stack.add_named(single_entry, "single")
+        stack.add_named(scroll, "multi")
+        stack.set_visible_child_name("single")
+
+        self.prompt_entry = PromptComposerProxy(stack, single_entry, multi_view)
+        single_entry.connect("changed", lambda _e: self.prompt_entry.sync_from_single())
+        multi_view.get_buffer().connect("changed", lambda _b: self.prompt_entry.sync_from_multi())
 
         self.cancel_button = Gtk.Button(icon_name="media-playback-stop-symbolic")
+        self.cancel_button.set_valign(Gtk.Align.END)
         self.cancel_button.set_tooltip_text(_("Stop streaming (Esc)"))
         self.cancel_button.set_sensitive(False)
         self.cancel_button.set_visible(False)
         self.cancel_button.connect("clicked", self._on_cancel_clicked)
 
         self.send_button = Gtk.Button(label=_("Send"))
+        self.send_button.set_valign(Gtk.Align.END)
         self.send_button.add_css_class("suggested-action")
         self.send_button.add_css_class("mini-ai-send-btn")
         self.send_button.connect("clicked", self._on_send_clicked)
 
-        composer.append(self.prompt_entry)
+        composer.append(stack)
         composer.append(self.cancel_button)
         composer.append(self.send_button)
         root.append(composer)

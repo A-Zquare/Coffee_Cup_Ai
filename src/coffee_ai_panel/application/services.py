@@ -268,54 +268,61 @@ class ChatService:
             content=assistant_text,
         )
         saved_assistant_msg = await assistant_msg_task
-
-        if not cached and assistant_text.strip():
-            try:
-                title_prompt = [
-                    PromptMessage(
-                        role=MessageRole.SYSTEM,
-                        content=(
-                            "Generate a concise 3 to 5 word title for this conversation. "
-                            "Reply with ONLY the title, no quotes, no markdown, one line."
-                        ),
-                    ),
-                    PromptMessage(
-                        role=MessageRole.USER,
-                        content=f"User: {clean_text[:300]}\nAssistant: {assistant_text[:300]}",
-                    ),
-                ]
-                raw_title = await self._provider.complete_chat(title_prompt)
-                ai_title = " ".join(raw_title.strip().strip("\"'`").split())[:48]
-                if ai_title:
-                    await asyncio.to_thread(self._conv_repo.rename, resolved_conv_id, ai_title)
-                    for conv_item in self._optimistic.state.recent_conversations:
-                        if conv_item.id == resolved_conv_id:
-                            conv_item.title = ai_title
-                            break
-            except Exception as exc:
-                logging.getLogger(__name__).debug("AI title generation skipped: %s", exc)
-
         if not self.private_chat_mode:
             await asyncio.to_thread(
                 self._memory.extract_and_store_memories,
                 clean_text,
                 saved_user_msg.id,
             )
+
+        async def _post_turn_background() -> None:
+            if not cached and assistant_text.strip():
+                try:
+                    title_prompt = [
+                        PromptMessage(
+                            role=MessageRole.SYSTEM,
+                            content=(
+                                "Generate a concise 3 to 5 word title for this conversation. "
+                                "Reply with ONLY the title, no quotes, no markdown, one line."
+                            ),
+                        ),
+                        PromptMessage(
+                            role=MessageRole.USER,
+                            content=f"User: {clean_text[:300]}\nAssistant: {assistant_text[:300]}",
+                        ),
+                    ]
+                    raw_title = await self._provider.complete_chat(title_prompt)
+                    ai_title = " ".join(raw_title.strip().strip("\"'`").split())[:48]
+                    if ai_title:
+                        await asyncio.to_thread(self._conv_repo.rename, resolved_conv_id, ai_title)
+                        for conv_item in self._optimistic.state.recent_conversations:
+                            if conv_item.id == resolved_conv_id:
+                                conv_item.title = ai_title
+                                break
+                except Exception as exc:
+                    logging.getLogger(__name__).debug("AI title generation skipped: %s", exc)
+
+            if not self.private_chat_mode:
+                try:
+                    await self._memory.extract_memories_with_ai(
+                        clean_text,
+                        assistant_text,
+                        saved_user_msg.id,
+                        self._provider,
+                    )
+                except Exception as exc:
+                    logging.getLogger(__name__).debug(
+                        "Background AI memory extraction skipped: %s", exc
+                    )
             try:
-                await self._memory.extract_memories_with_ai(
-                    clean_text,
-                    assistant_text,
-                    saved_user_msg.id,
-                    self._provider,
-                )
+                await self._memory.maybe_refresh_summary(resolved_conv_id, self._provider)
             except Exception as exc:
-                logging.getLogger(__name__).debug(
-                    "Background AI memory extraction skipped: %s", exc
-                )
-        try:
-            await self._memory.maybe_refresh_summary(resolved_conv_id, self._provider)
-        except Exception as exc:
-            logging.getLogger(__name__).debug("Background summary refresh skipped: %s", exc)
+                logging.getLogger(__name__).debug("Background summary refresh skipped: %s", exc)
+
+        self._background_tasks: set[asyncio.Task[None]] = getattr(self, "_background_tasks", set())
+        bg_task = asyncio.create_task(_post_turn_background())
+        self._background_tasks.add(bg_task)
+        bg_task.add_done_callback(self._background_tasks.discard)
         return saved_assistant_msg
 
 

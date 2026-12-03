@@ -257,13 +257,20 @@ class AssistantViewModel(GObject.Object):
 
         async def _send() -> None:
             try:
-                await self._chat_svc.send_message(
-                    conversation_id=conv_id,
-                    user_text=clean,
-                    on_token=_on_token,
-                    on_conversation_ready=_on_conv_ready,
+                await asyncio.wait_for(
+                    self._chat_svc.send_message(
+                        conversation_id=conv_id,
+                        user_text=clean,
+                        on_token=_on_token,
+                        on_conversation_ready=_on_conv_ready,
+                    ),
+                    timeout=60.0,
                 )
                 self._bridge.run_on_main(self._finish_send, "")
+            except asyncio.TimeoutError:
+                self._bridge.run_on_main(
+                    self._finish_send, "Request timed out. Please try again."
+                )
             except asyncio.CancelledError:
                 self._bridge.run_on_main(self._finish_send, "")
                 raise
