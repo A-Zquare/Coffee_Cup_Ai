@@ -47,17 +47,21 @@ class PromptComposerProxy:
 
     def __init__(
         self,
-        stack: Gtk.Stack,
         single_entry: Gtk.Entry,
+        multi_scroll: Gtk.ScrolledWindow,
         multi_view: Gtk.TextView,
     ) -> None:
-        self._stack = stack
         self._single = single_entry
+        self._scroll = multi_scroll
         self._multi = multi_view
         self._syncing = False
 
     def is_multi(self) -> bool:
-        return self._stack.get_visible_child_name() == "multi"
+        return bool(self._scroll.get_visible())
+
+    def _show_mode(self, multi: bool) -> None:
+        self._single.set_visible(not multi)
+        self._scroll.set_visible(multi)
 
     def get_text(self) -> str:
         if self.is_multi():
@@ -72,7 +76,7 @@ class PromptComposerProxy:
             use_multi = "\n" in value or len(value) >= 40
             self._single.set_text("" if use_multi else value)
             self._multi.get_buffer().set_text(value if use_multi else "")
-            self._stack.set_visible_child_name("multi" if use_multi else "single")
+            self._show_mode(use_multi)
         finally:
             self._syncing = False
 
@@ -88,7 +92,7 @@ class PromptComposerProxy:
             self._syncing = True
             try:
                 self._multi.get_buffer().set_text(txt)
-                self._stack.set_visible_child_name("multi")
+                self._show_mode(True)
                 self._multi.grab_focus()
                 buf = self._multi.get_buffer()
                 buf.place_cursor(buf.get_end_iter())
@@ -105,7 +109,7 @@ class PromptComposerProxy:
             self._syncing = True
             try:
                 self._single.set_text(txt)
-                self._stack.set_visible_child_name("single")
+                self._show_mode(False)
                 self._single.grab_focus()
                 self._single.set_position(-1)
             finally:
@@ -435,10 +439,9 @@ class AssistantWindow(Adw.ApplicationWindow):
         composer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         composer.add_css_class("mini-ai-composer")
 
-        stack = Gtk.Stack()
-        stack.set_vhomogeneous(False)
-        stack.set_hexpand(True)
-        stack.set_valign(Gtk.Align.CENTER)
+        input_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        input_box.set_hexpand(True)
+        input_box.set_valign(Gtk.Align.CENTER)
 
         single_entry = Gtk.Entry()
         single_entry.set_hexpand(True)
@@ -477,14 +480,14 @@ class AssistantWindow(Adw.ApplicationWindow):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_size_request(-1, 96)
         scroll.set_hexpand(True)
+        scroll.set_visible(False)
         scroll.add_css_class("mini-ai-prompt-scroll")
         scroll.set_child(multi_view)
 
-        stack.add_named(single_entry, "single")
-        stack.add_named(scroll, "multi")
-        stack.set_visible_child_name("single")
+        input_box.append(single_entry)
+        input_box.append(scroll)
 
-        self.prompt_entry = PromptComposerProxy(stack, single_entry, multi_view)
+        self.prompt_entry = PromptComposerProxy(single_entry, scroll, multi_view)
         single_entry.connect("changed", lambda _e: self.prompt_entry.sync_from_single())
         multi_view.get_buffer().connect("changed", lambda _b: self.prompt_entry.sync_from_multi())
 
@@ -501,7 +504,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.send_button.add_css_class("mini-ai-send-btn")
         self.send_button.connect("clicked", self._on_send_clicked)
 
-        composer.append(stack)
+        composer.append(input_box)
         composer.append(self.cancel_button)
         composer.append(self.send_button)
         root.append(composer)

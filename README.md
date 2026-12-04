@@ -67,16 +67,18 @@ flatpak uninstall io.github.coffe-cup-ai
 
 ---
 
-## ✨ Features
+## ✨ What Coffee AI Can Do
 
-- ☕ **Animated Coffee Pet & Pouring Loader:** 24 FPS Cairo companion (`CoffeePetWidget` + `CoffeePourLoader`) with 0% CPU when hidden.
-- 🔐 **Bring Your Own API Key (Encrypted Local Vault):** Inline first-run setup for **Groq**, **NVIDIA NIM**, **Google Gemini**, and **OpenAI** — no OS keyring password prompts.
-- 📝 **Structured Markdown Output:** Renders tables (`Gtk.Grid`), code blocks, headings, and lists cleanly with 1-click Copy.
-- ✅ **Todos, Reminders & AI Rewrite:** Built-in **Todos** tab with desktop notification reminders and 1-click AI task rewriting.
-- 🧩 **MCP Integrations:** Opt-in **File Manager MCP** (folder-scoped) and **Network Search MCP** configurable in Settings.
-- 🛡️ **Secure Data Interchange:** Outbound API key/secret redaction, Private Chat mode, and editable **About You** summary memory shared across chats.
-- 🧠 **Memory-Optimized Core:** Bounded `httpx.AsyncClient` connection pool, SQLite WAL with `cache_size=-2000` + `PRAGMA shrink_memory`, `malloc_trim(0)` on hide, and capped visible message widgets.
-- 🔍 **3-Tier Memory & FTS5 Search:** Working memory, conversation summaries, and SQLite FTS5 full-text search across **Recent** (last 6), **Chats** (all history), and **Search**.
+- ☕ **Always One Shortcut Away:** Press **`Ctrl+Alt+C`** (or click the Coffee cup in your top bar) to open a calm, Control-Center-style panel right over your work — and press **`Esc`** when you're done. Zero CPU when hidden.
+- 🔑 **Bring Your Own Free API Key:** Works out of the box with **Groq (Free Tier)**, **Google Gemini**, **NVIDIA NIM**, and **OpenAI**. Your key is encrypted locally on your device — no annoying OS keyring password popups.
+- 🧠 **Remembers You Across Chats (Like ChatGPT):** Naturally remembers your name, tech stack, and study/project context without rigid keywords, and keeps an editable **"About You"** summary in **Settings → Profile** so every new chat already knows your context.
+- ✅ **Todos, Reminders & AI Rewrite:** Ask Coffee in plain English (*"Remind me tomorrow at 5 PM to finish my lab work"*) and it schedules a desktop notification automatically — or manage tasks in the **Todos** tab and click **AI Rewrite** to turn messy notes into clear steps.
+- 🧩 **Built-In MCP Tools (File Manager & Web Search):**
+  - **File Manager MCP:** Ask *"Check the files on my Desktop"* or *"List files in my folder"* to inspect your approved directory safely.
+  - **Network Search MCP:** Ask about latest news, docs, or current events and Coffee fetches live web snippets for you (toggle either tool anytime in **Settings → MCP**).
+- 🛡️ **Privacy & Secret Protection:** Automatically masks accidentally pasted API keys, tokens, or private keys before anything leaves your machine, plus a **Private Chat Mode** toggle in **Settings → Privacy**.
+- 💬 **Clean Reading & Smart Input:** Shows a cozy coffee-pouring animation until the full formatted answer (code blocks, tables, headings, 1-click Copy) is ready. The input bar stays a sleek single line for quick questions and automatically expands into a scrollable box when you paste long code.
+- 🔍 **Fast History & Search:** Browse **Recent**, **Chats**, and instant **Search** across past messages and memories powered by SQLite WAL + FTS5.
 
 ---
 

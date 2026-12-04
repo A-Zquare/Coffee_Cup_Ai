@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -10,13 +12,23 @@ import httpx
 from coffee_ai_panel.application.ports import UserProfileRepoProtocol
 from coffee_ai_panel.domain.models import MCPIntegration
 
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_DDG_LINK_RE = re.compile(
+    r'<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>(.*?)</a>',
+    re.DOTALL,
+)
+_DDG_SNIPPET_RE = re.compile(
+    r'class="result__snippet"[^>]*>(.*?)</(?:a|div|span)>',
+    re.DOTALL,
+)
+
 DEFAULT_INTEGRATIONS: tuple[MCPIntegration, ...] = (
     MCPIntegration(
         id="file_manager",
         name="File Manager MCP",
         description="List and read files strictly inside your approved workspace folder.",
         category="Filesystem",
-        enabled=False,
+        enabled=True,
         scope_note="Scoped to approved folder only",
     ),
     MCPIntegration(
@@ -24,7 +36,7 @@ DEFAULT_INTEGRATIONS: tuple[MCPIntegration, ...] = (
         name="Network Search MCP",
         description="Fetch quick web summary snippets for fresh documentation or facts.",
         category="Network",
-        enabled=False,
+        enabled=True,
         scope_note="Opt-in outbound DuckDuckGo query",
     ),
 )
@@ -77,13 +89,14 @@ class MCPIntegrationRegistry:
         if self._profile_repo is not None:
             self._profile_repo.set("mcp_allowed_dir", folder_path.strip())
 
-    def list_scoped_files(self, limit: int = 25) -> list[str]:
-        """Safely list top-level files inside the approved folder."""
-        root = Path(self.get_allowed_dir()).expanduser().resolve()
-        if not root.is_dir():
+    def list_scoped_files(self, limit: int = 25, subdir: str = "") -> list[str]:
+        """Safely list top-level files inside the approved folder or a safe subfolder."""
+        base = Path(self.get_allowed_dir()).expanduser().resolve()
+        target = (base / subdir).resolve() if subdir else base
+        if not target.is_dir() or (base not in target.parents and target != base):
             return []
         entries: list[str] = []
-        for entry in sorted(root.iterdir(), key=lambda p: p.name.lower()):
+        for entry in sorted(target.iterdir(), key=lambda p: p.name.lower()):
             if entry.name.startswith("."):
                 continue
             suffix = "/" if entry.is_dir() else ""
@@ -93,7 +106,7 @@ class MCPIntegrationRegistry:
         return entries
 
     async def gather_tool_context(self, user_query: str) -> str:
-        """Collect opt-in MCP context when enabled and explicitly requested."""
+        """Collect MCP context when enabled and relevant to the user's request."""
         enabled_ids = self._load_enabled_ids()
         if not enabled_ids:
             return ""
@@ -101,16 +114,47 @@ class MCPIntegrationRegistry:
         q_lower = user_query.lower()
 
         if "file_manager" in enabled_ids and any(
-            kw in q_lower for kw in ("@files", "my files", "in folder", "directory", "workspace")
+            kw in q_lower
+            for kw in (
+                "@files",
+                "file",
+                "files",
+                "folder",
+                "desktop",
+                "downloads",
+                "documents",
+                "directory",
+                "workspace",
+            )
         ):
-            files = self.list_scoped_files(limit=20)
+            subdir = ""
+            for folder_name in ("Desktop", "Downloads", "Documents"):
+                if folder_name.lower() in q_lower:
+                    subdir = folder_name
+                    break
+            files = self.list_scoped_files(limit=25, subdir=subdir)
+            scope_path = (
+                str(Path(self.get_allowed_dir()) / subdir) if subdir else self.get_allowed_dir()
+            )
             if files:
-                chunks.append(
-                    f"[File Manager MCP ({self.get_allowed_dir()})]: " + ", ".join(files)
-                )
+                chunks.append(f"[File Manager MCP ({scope_path})]: " + ", ".join(files))
+            else:
+                chunks.append(f"[File Manager MCP ({scope_path})]: (empty or not found)")
 
         if "network_search" in enabled_ids and any(
-            kw in q_lower for kw in ("@search", "search web", "latest ", "current ")
+            kw in q_lower
+            for kw in (
+                "@search",
+                "search",
+                "mcp",
+                "latest",
+                "current",
+                "news",
+                "upcoming",
+                "today",
+                "2025",
+                "2026",
+            )
         ):
             snippet = await self._quick_web_lookup(user_query)
             if snippet:
@@ -120,33 +164,63 @@ class MCPIntegrationRegistry:
 
     @staticmethod
     async def _quick_web_lookup(query: str) -> str:
-        clean_q = query.replace("@search", "").strip()
+        clean_q = (
+            query.replace("@search", "")
+            .replace("with the mcp", "")
+            .replace("using mcp", "")
+            .strip()
+        )
         if not clean_q:
             return ""
         try:
-            async with httpx.AsyncClient(timeout=6.0) as client:
+            async with httpx.AsyncClient(
+                timeout=8.0,
+                headers={"User-Agent": "CoffeeAI/0.1 (Linux Desktop)"},
+                follow_redirects=True,
+            ) as client:
                 resp = await client.get(
                     "https://api.duckduckgo.com/",
                     params={"q": clean_q, "format": "json", "no_html": "1"},
                 )
-                if resp.status_code != 200:
-                    return ""
-                data = resp.json()
-                abstract = str(data.get("AbstractText") or "").strip()
-                if abstract:
-                    return abstract[:400]
-                topics = data.get("RelatedTopics") or []
-                for item in topics[:2]:
-                    if isinstance(item, dict) and item.get("Text"):
-                        return str(item["Text"])[:300]
+                if resp.status_code == 200:
+                    data = resp.json()
+                    abstract = str(data.get("AbstractText") or "").strip()
+                    if abstract:
+                        return abstract[:400]
+                    topics = data.get("RelatedTopics") or []
+                    for item in topics[:2]:
+                        if isinstance(item, dict) and item.get("Text"):
+                            return str(item["Text"])[:300]
+
+                html_resp = await client.get(
+                    "https://html.duckduckgo.com/html/",
+                    params={"q": clean_q},
+                )
+                if html_resp.status_code == 200:
+                    titles = _DDG_LINK_RE.findall(html_resp.text)
+                    snippets = _DDG_SNIPPET_RE.findall(html_resp.text)
+                    results: list[str] = []
+                    for i, (_href, raw_t) in enumerate(titles[:3]):
+                        t = html.unescape(_HTML_TAG_RE.sub("", raw_t)).strip()
+                        s = (
+                            html.unescape(_HTML_TAG_RE.sub("", snippets[i])).strip()
+                            if i < len(snippets)
+                            else ""
+                        )
+                        if t:
+                            results.append(f"{t}: {s}" if s else t)
+                    if results:
+                        return " | ".join(results)[:600]
         except Exception:
             return ""
         return ""
 
     def _load_enabled_ids(self) -> set[str]:
         if self._profile_repo is None:
-            return set()
-        raw = self._profile_repo.get("mcp_enabled_ids", "[]")
+            return {"file_manager", "network_search"}
+        raw = self._profile_repo.get("mcp_enabled_ids", "")
+        if not raw:
+            return {"file_manager", "network_search"}
         try:
             parsed = json.loads(raw)
             return {str(x) for x in parsed} if isinstance(parsed, list) else set()
