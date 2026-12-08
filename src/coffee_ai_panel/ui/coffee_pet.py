@@ -45,7 +45,11 @@ class CoffeePetWidget(Gtk.DrawingArea):
             state = "idle"
         self._state = state
         if state == "happy":
-            self._happy_ticks = 42  # ~1.8s at 24fps
+            self._happy_ticks = 20  # ~1.7s at 12fps
+        if state in ("thinking", "happy") and self.get_mapped():
+            self._ensure_timer()
+        elif state not in ("thinking", "happy"):
+            self._stop_timer()
         self.queue_draw()
 
     def _on_clicked(self, _gesture: Gtk.GestureClick, _n: int, _x: float, _y: float) -> None:
@@ -53,22 +57,32 @@ class CoffeePetWidget(Gtk.DrawingArea):
         if self._on_pet is not None:
             self._on_pet()
 
-    def _on_map(self, _widget: Gtk.Widget) -> None:
+    def _ensure_timer(self) -> None:
         if self._timer_id == 0:
-            self._timer_id = GLib.timeout_add(42, self._on_tick)
+            self._timer_id = GLib.timeout_add(85, self._on_tick)
 
-    def _on_unmap(self, _widget: Gtk.Widget) -> None:
+    def _stop_timer(self) -> None:
         if self._timer_id != 0:
             GLib.source_remove(self._timer_id)
             self._timer_id = 0
 
+    def _on_map(self, _widget: Gtk.Widget) -> None:
+        if self._state in ("thinking", "happy"):
+            self._ensure_timer()
+
+    def _on_unmap(self, _widget: Gtk.Widget) -> None:
+        self._stop_timer()
+
     def _on_tick(self) -> bool:
-        step = 0.16 if self._state == "thinking" else 0.08
+        step = 0.28 if self._state == "thinking" else 0.14
         self._phase = (self._phase + step) % (math.tau * 100.0)
         if self._happy_ticks > 0:
             self._happy_ticks -= 1
             if self._happy_ticks == 0 and self._state == "happy":
                 self._state = "idle"
+                self._timer_id = 0
+                self.queue_draw()
+                return False
         self.queue_draw()
         return True
 
@@ -208,7 +222,7 @@ class CoffeePourLoader(Gtk.DrawingArea):
 
     def _on_map(self, _widget: Gtk.Widget) -> None:
         if self._timer_id == 0:
-            self._timer_id = GLib.timeout_add(42, self._on_tick)
+            self._timer_id = GLib.timeout_add(72, self._on_tick)
 
     def _on_unmap(self, _widget: Gtk.Widget) -> None:
         if self._timer_id != 0:

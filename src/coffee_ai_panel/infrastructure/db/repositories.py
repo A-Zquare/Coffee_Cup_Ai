@@ -632,8 +632,7 @@ class SQLiteTodoRepository:
         if not clean_title:
             raise ValueError("Todo title cannot be empty.")
         now = _now_ms()
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             cur = conn.execute(
                 """
                 INSERT INTO todos
@@ -684,8 +683,7 @@ class SQLiteTodoRepository:
         return [self._row_to_todo(r) for r in rows]
 
     def update(self, todo_id: int, title: str, notes: str, priority: str) -> None:
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             conn.execute(
                 "UPDATE todos SET title = ?, notes = ?, priority = ?, updated_at_ms = ? "
                 "WHERE id = ?",
@@ -693,24 +691,21 @@ class SQLiteTodoRepository:
             )
 
     def set_completed(self, todo_id: int, completed: bool) -> None:
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             conn.execute(
                 "UPDATE todos SET completed = ?, updated_at_ms = ? WHERE id = ?",
                 (1 if completed else 0, _now_ms(), todo_id),
             )
 
     def mark_reminded(self, todo_id: int) -> None:
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             conn.execute(
                 "UPDATE todos SET reminded = 1, updated_at_ms = ? WHERE id = ?",
                 (_now_ms(), todo_id),
             )
 
     def delete(self, todo_id: int) -> None:
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
 
     @staticmethod
@@ -740,8 +735,7 @@ class SQLiteUserProfileRepository:
         return str(row["value"]) if row is not None else default
 
     def set(self, key: str, value: str) -> None:
-        conn = self._manager.get_connection()
-        with conn:
+        with self._manager.transaction() as conn:
             conn.execute(
                 """
                 INSERT INTO user_profile (key, value, updated_at_ms)

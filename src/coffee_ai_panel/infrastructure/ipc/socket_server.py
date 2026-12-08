@@ -17,7 +17,10 @@ def _runtime_dir() -> Path:
     raw = os.environ.get("XDG_RUNTIME_DIR", "").strip()
     if raw:
         return Path(raw)
-    return Path(f"/tmp/coffe-cup-ai-{os.getuid()}")  # noqa: S108
+    fallback = Path(f"/tmp/coffe-cup-ai-{os.getuid()}")  # noqa: S108
+    fallback.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fallback.chmod(0o700)
+    return fallback
 
 
 def default_socket_path() -> Path:
@@ -56,12 +59,17 @@ class IPCServer:
 
     async def start(self) -> None:
         """Bind Unix domain socket with owner-only permissions and write PID lock."""
-        self._socket_path.parent.mkdir(parents=True, exist_ok=True)
+        self._socket_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self._socket_path.parent.name.startswith("coffe-cup-ai-"):
+            self._socket_path.parent.chmod(0o700)
         if self._lock_path.exists():
             try:
                 old_pid = int(self._lock_path.read_text(encoding="utf-8").strip())
                 if old_pid != os.getpid():
                     os.kill(old_pid, 0)
+                    raise IPCError(f"IPC server already running with PID {old_pid}.")
+            except PermissionError as exc:
+                raise IPCError("IPC lock is owned by another live process.") from exc
             except (ValueError, OSError):
                 # Stale lock file from an exited process.
                 self._lock_path.unlink(missing_ok=True)

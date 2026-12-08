@@ -35,6 +35,7 @@ packages = ["src/coffee_ai_panel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--cov=coffee_ai_panel --cov-report=term-missing"

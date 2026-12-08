@@ -8,12 +8,27 @@ import re
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
 
 _CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
 _BOLD_SPAN_RE = re.compile(r"\*\*([^\n*]+)\*\*")
 _HEADING_RE = re.compile(r"^#{1,4}\s+(.+)$")
 _BULLET_RE = re.compile(r"^\s*[-*]\s+(.+)$")
+
+
+def _format_inline(text: str, *, allow_bold: bool) -> str:
+    """Escape text, isolate `code` spans, and apply **bold** only outside code."""
+    escaped = html.escape(text, quote=False)
+    parts = _CODE_SPAN_RE.split(escaped)
+    out: list[str] = []
+    for i, part in enumerate(parts):
+        if i % 2 == 1:
+            out.append(f"<tt>{part}</tt>")
+        elif allow_bold:
+            out.append(_BOLD_SPAN_RE.sub(r"<b>\1</b>", part))
+        else:
+            out.append(_BOLD_SPAN_RE.sub(r"\1", part))
+    return "".join(out)
 
 
 def _to_safe_pango(text: str) -> str:
@@ -22,19 +37,22 @@ def _to_safe_pango(text: str) -> str:
     for raw_line in text.splitlines():
         h_match = _HEADING_RE.match(raw_line)
         if h_match:
-            inner = html.escape(h_match.group(1), quote=False)
-            inner = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", inner)
-            inner = _BOLD_SPAN_RE.sub(r"\1", inner)
+            inner = _format_inline(h_match.group(1), allow_bold=False)
             lines_out.append(f"<b>{inner}</b>")
             continue
         b_match = _BULLET_RE.match(raw_line)
         prefix = "  •  " if b_match else ""
         content = b_match.group(1) if b_match else raw_line
-        escaped = html.escape(content, quote=False)
-        escaped = _CODE_SPAN_RE.sub(r"<tt>\1</tt>", escaped)
-        escaped = _BOLD_SPAN_RE.sub(r"<b>\1</b>", escaped)
-        lines_out.append(f"{prefix}{escaped}")
+        lines_out.append(f"{prefix}{_format_inline(content, allow_bold=True)}")
     return "\n".join(lines_out)
+
+
+def _set_safe_markup(label: Gtk.Label, raw_text: str) -> None:
+    """Apply Pango markup to label, falling back to plain text on GLib.Error."""
+    try:
+        label.set_markup(_to_safe_pango(raw_text))
+    except GLib.Error:
+        label.set_text(raw_text)
 
 
 def _is_table_sep(line: str) -> bool:
@@ -67,7 +85,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
         lbl.set_wrap_mode(2)
         lbl.set_selectable(True)
         lbl.set_max_width_chars(52)
-        lbl.set_markup(_to_safe_pango(chunk))
+        _set_safe_markup(lbl, chunk)
         container.append(lbl)
 
     while idx < len(lines):
@@ -109,7 +127,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
                 hlbl.set_selectable(True)
                 hlbl.set_max_width_chars(18)
                 hlbl.add_css_class("mini-ai-table-header")
-                hlbl.set_markup(_to_safe_pango(h_text))
+                _set_safe_markup(hlbl, h_text)
                 grid.attach(hlbl, col_i, 0, 1, 1)
             for row_i, row_cells in enumerate(rows, start=1):
                 for col_i in range(len(headers)):
@@ -120,7 +138,7 @@ def _populate_structured_body(container: Gtk.Box, text: str) -> None:
                     clbl.set_selectable(True)
                     clbl.set_max_width_chars(24)
                     clbl.add_css_class("mini-ai-table-cell")
-                    clbl.set_markup(_to_safe_pango(cell_text))
+                    _set_safe_markup(clbl, cell_text)
                     grid.attach(clbl, col_i, row_i, 1, 1)
             card.append(grid)
             container.append(card)

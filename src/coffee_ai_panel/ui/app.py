@@ -95,6 +95,7 @@ class AssistantApplication(Adw.Application):
         self._start_hidden = start_hidden
         self._initial_activation = True
         self._last_toggle_ts = 0.0
+        self._todo_timer_id: int = 0
         self._db_manager: SQLiteConnectionManager | None = None
         self._bridge: AsyncioGtkBridge | None = None
         self._window: AssistantWindow | None = None
@@ -208,7 +209,7 @@ class AssistantApplication(Adw.Application):
         )
         vm.props.active_provider_name = provider.name
         vm.props.active_model_name = provider.model
-        GLib.timeout_add_seconds(30, self._check_todo_reminders)
+        self._todo_timer_id = GLib.timeout_add_seconds(30, self._check_todo_reminders)
         return vm
 
     def _check_todo_reminders(self) -> bool:
@@ -313,6 +314,9 @@ class AssistantApplication(Adw.Application):
 
     def do_shutdown(self) -> None:
         """Stop tray icon, IPC server, HTTP clients, asyncio loop, and SQLite connections."""
+        if self._todo_timer_id:
+            GLib.source_remove(self._todo_timer_id)
+            self._todo_timer_id = 0
         if self._tray is not None:
             self._tray.stop()
             self._tray = None
@@ -350,14 +354,12 @@ class AssistantApplication(Adw.Application):
             self._last_toggle_ts = now
             if self._window.is_visible():
                 self._window.set_visible(False)
-                self._trim_memory()
             else:
                 self._window.set_visible(True)
                 self._window.present()
         elif command == "hide":
             if self._window.is_visible():
                 self._window.set_visible(False)
-                self._trim_memory()
         elif command == "new_conversation":
             self._vm.start_new_conversation()
             self._window.present()
@@ -371,7 +373,9 @@ class AssistantApplication(Adw.Application):
         """Release idle SQLite cache pages, Python objects, and glibc heap arenas."""
         if self._db_manager is not None:
             try:
-                self._db_manager.get_connection().execute("PRAGMA shrink_memory")
+                conn = self._db_manager.get_connection()
+                conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
+                conn.execute("PRAGMA shrink_memory")
             except Exception as exc:
                 logging.getLogger(__name__).debug("SQLite shrink_memory skipped: %s", exc)
         gc.collect()

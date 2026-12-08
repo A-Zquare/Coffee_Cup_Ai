@@ -93,11 +93,15 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
 
-if [ -n "\${SUDO_USER:-}" ] && command -v gnome-shell >/dev/null 2>&1; then
-    USER_UID="\$(id -u "\$SUDO_USER" 2>/dev/null || true)"
-    BUS_ADDR="unix:path=/run/user/\${USER_UID}/bus"
-    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions enable '${EXT_UUID}'" >/dev/null 2>&1 || true
-    su - "\$SUDO_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
+if command -v gnome-shell >/dev/null 2>&1; then
+    for BUS_SOCK in /run/user/*/bus; do
+        [ -S "\$BUS_SOCK" ] || continue
+        USER_UID="\$(basename "\$(dirname "\$BUS_SOCK")")"
+        TARGET_USER="\$(id -nu "\$USER_UID" 2>/dev/null || true)"
+        [ -n "\$TARGET_USER" ] || continue
+        BUS_ADDR="unix:path=\$BUS_SOCK"
+        su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions enable '${EXT_UUID}'" >/dev/null 2>&1 || true
+        su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
 from gi.repository import Gio
 
 shell_settings = Gio.Settings.new('org.gnome.shell')
@@ -121,6 +125,7 @@ kb.set_string('binding', '<Control><Alt>c')
 Gio.Settings.sync()
 PYEOF
 " >/dev/null 2>&1 || true
+    done
 fi
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN/postinst"
@@ -131,14 +136,16 @@ cat > "$STAGE_DIR/DEBIAN/prerm" <<EOF
 set -e
 pkill -f "coffee_ai_panel.main" >/dev/null 2>&1 || true
 
-for BUS_SOCK in /run/user/*/bus; do
-    [ -S "\$BUS_SOCK" ] || continue
-    USER_UID="\$(basename "\$(dirname "\$BUS_SOCK")")"
-    TARGET_USER="\$(id -nu "\$USER_UID" 2>/dev/null || true)"
-    [ -n "\$TARGET_USER" ] || continue
-    BUS_ADDR="unix:path=\$BUS_SOCK"
-    su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions disable '${EXT_UUID}'" >/dev/null 2>&1 || true
-    su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
+case "\${1:-}" in
+    remove|purge)
+        for BUS_SOCK in /run/user/*/bus; do
+            [ -S "\$BUS_SOCK" ] || continue
+            USER_UID="\$(basename "\$(dirname "\$BUS_SOCK")")"
+            TARGET_USER="\$(id -nu "\$USER_UID" 2>/dev/null || true)"
+            [ -n "\$TARGET_USER" ] || continue
+            BUS_ADDR="unix:path=\$BUS_SOCK"
+            su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' gnome-extensions disable '${EXT_UUID}'" >/dev/null 2>&1 || true
+            su - "\$TARGET_USER" -c "DBUS_SESSION_BUS_ADDRESS='\${BUS_ADDR}' /usr/bin/python3 - <<'PYEOF'
 from gi.repository import Gio
 
 shell_settings = Gio.Settings.new('org.gnome.shell')
@@ -152,13 +159,15 @@ mk.set_strv('custom-keybindings', kbs)
 Gio.Settings.sync()
 PYEOF
 " >/dev/null 2>&1 || true
-    USER_HOME="\$(getent passwd "\$TARGET_USER" | cut -d: -f6 || true)"
-    if [ -n "\$USER_HOME" ]; then
-        rm -rf "\$USER_HOME/.local/share/gnome-shell/extensions/${EXT_UUID}"
-    fi
-done
+            USER_HOME="\$(getent passwd "\$TARGET_USER" | cut -d: -f6 || true)"
+            if [ -n "\$USER_HOME" ]; then
+                rm -rf "\$USER_HOME/.local/share/gnome-shell/extensions/${EXT_UUID}"
+            fi
+        done
 
-rm -rf "/usr/share/gnome-shell/extensions/${EXT_UUID}"
+        rm -rf "/usr/share/gnome-shell/extensions/${EXT_UUID}"
+        ;;
+esac
 EOF
 chmod 0755 "$STAGE_DIR/DEBIAN"
 chmod 0644 "$STAGE_DIR/DEBIAN/control"

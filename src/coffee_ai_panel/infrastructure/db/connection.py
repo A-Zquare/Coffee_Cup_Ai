@@ -19,6 +19,7 @@ class SQLiteConnectionManager:
         self._local = threading.local()
         self._lock = threading.Lock()
         self._connections: list[sqlite3.Connection] = []
+        self._epoch: int = 0
         if str(self._db_path) != ":memory:":
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -30,7 +31,10 @@ class SQLiteConnectionManager:
     def get_connection(self) -> sqlite3.Connection:
         """Return a thread-local connection configured with WAL and FK pragmas."""
         conn: sqlite3.Connection | None = getattr(self._local, "connection", None)
-        if conn is not None:
+        local_epoch: int = getattr(self._local, "epoch", -1)
+        with self._lock:
+            current_epoch = self._epoch
+        if conn is not None and local_epoch == current_epoch:
             return conn
 
         try:
@@ -42,7 +46,8 @@ class SQLiteConnectionManager:
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA busy_timeout=5000")
-            conn.execute("PRAGMA cache_size=-2000")
+            conn.execute("PRAGMA cache_size=-1000")
+            conn.execute("PRAGMA wal_autocheckpoint=100")
             conn.execute("PRAGMA temp_store=MEMORY")
             conn.execute("PRAGMA mmap_size=0")
             conn.execute("PRAGMA journal_size_limit=4194304")
@@ -51,6 +56,7 @@ class SQLiteConnectionManager:
 
         self._local.connection = conn
         with self._lock:
+            self._local.epoch = self._epoch
             self._connections.append(conn)
         return conn
 
@@ -71,8 +77,11 @@ class SQLiteConnectionManager:
     def close_all(self) -> None:
         """Close all tracked thread-local connections."""
         with self._lock:
+            self._epoch += 1
             for conn in self._connections:
                 conn.close()
             self._connections.clear()
         if hasattr(self._local, "connection"):
             delattr(self._local, "connection")
+        if hasattr(self._local, "epoch"):
+            delattr(self._local, "epoch")

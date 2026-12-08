@@ -29,6 +29,7 @@ class TodoPanel(Gtk.Box):
     def __init__(self, view_model: AssistantViewModel) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self._vm = view_model
+        self._rewriting_ids: set[int] = set()
         self.add_css_class("mini-ai-dropdown-panel")
         self.set_vexpand(True)
 
@@ -71,6 +72,12 @@ class TodoPanel(Gtk.Box):
         self.append(scroll)
 
         self._vm.connect_todos_changed(self.refresh)
+        self._vm.connect("notify::error-text", self._on_vm_error)
+
+    def _on_vm_error(self, _obj: object, _pspec: object) -> None:
+        if str(self._vm.props.error_text) and self._rewriting_ids:
+            self._rewriting_ids.clear()
+            self.refresh()
 
     def _on_add_clicked(self, _widget: Gtk.Widget) -> None:
         title = self._title_entry.get_text().strip()
@@ -85,6 +92,7 @@ class TodoPanel(Gtk.Box):
 
     def refresh(self) -> None:
         """Re-render todo rows from ViewModel state."""
+        self._rewriting_ids.clear()
         child = self._list.get_first_child()
         while child is not None:
             nxt = child.get_next_sibling()
@@ -131,7 +139,7 @@ class TodoPanel(Gtk.Box):
             text_col.append(notes_lbl)
 
         if item.due_at_ms is not None:
-            due_str = datetime.fromtimestamp(item.due_at_ms / 1000.0).strftime("%H:%M")
+            due_str = datetime.fromtimestamp(item.due_at_ms / 1000.0).strftime("%b %d %H:%M")
             badge_text = _("Reminded") if item.reminded else _("Remind at {t}").format(t=due_str)
             badge = Gtk.Label(label=badge_text, xalign=0)
             badge.set_halign(Gtk.Align.START)
@@ -142,12 +150,23 @@ class TodoPanel(Gtk.Box):
         rewrite_btn.add_css_class("flat")
         rewrite_btn.set_valign(Gtk.Align.START)
         rewrite_btn.set_tooltip_text(_("AI Rewrite into clear steps"))
-        rewrite_btn.connect(
-            "clicked",
-            lambda _b, tid=item.id, t=item.title, n=item.notes: self._vm.rewrite_todo_with_ai(
-                tid, t, n
-            ),
+        rewrite_btn.set_sensitive(
+            item.id not in self._rewriting_ids and not bool(self._vm.props.is_busy)
         )
+
+        def _on_rewrite(
+            btn: Gtk.Button,
+            tid: int = item.id,
+            t: str = item.title,
+            n: str = item.notes,
+        ) -> None:
+            if bool(self._vm.props.is_busy) or tid in self._rewriting_ids:
+                return
+            self._rewriting_ids.add(tid)
+            btn.set_sensitive(False)
+            self._vm.rewrite_todo_with_ai(tid, t, n)
+
+        rewrite_btn.connect("clicked", _on_rewrite)
 
         del_btn = Gtk.Button(icon_name="user-trash-symbolic")
         del_btn.add_css_class("flat")

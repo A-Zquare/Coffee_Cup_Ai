@@ -80,6 +80,12 @@ class AssistantViewModel(GObject.Object):
         self._on_check_secret = on_check_secret
         self._on_delete_secret = on_delete_secret
 
+        if self._profile_repo is not None:
+            saved_auto = self._profile_repo.get("auto_memory_enabled", "1") != "0"
+            self.props.auto_memory_enabled = saved_auto
+            if self._memory_svc is not None:
+                self._memory_svc.auto_memory_enabled = saved_auto
+
         self.recent_conversations: list[Conversation] = []
         self.old_conversations: list[Conversation] = []
         self.search_hits: list[SearchHit] = []
@@ -93,6 +99,9 @@ class AssistantViewModel(GObject.Object):
         self._stream_chunks: list[str] = []
 
         self._active_stream_future: Future[Any] | None = None
+        self._stream_generation = 0
+        self._load_generation = 0
+        self._search_generation = 0
         self._on_lists_changed: list[Callable[[], None]] = []
         self._on_token_callbacks: list[Callable[[str], None]] = []
         self._on_conversation_loaded: list[Callable[[list[Message]], None]] = []
@@ -127,6 +136,9 @@ class AssistantViewModel(GObject.Object):
 
     def start_new_conversation(self) -> None:
         """Reset to a clean draft conversation without creating an empty Recent row."""
+        self._load_generation += 1
+        if bool(self.props.is_busy):
+            self.cancel_stream()
         self.props.error_text = ""
         self.props.active_tab = ConversationBucket.NEW.value
         self.props.dropdown_open = False
@@ -178,6 +190,10 @@ class AssistantViewModel(GObject.Object):
 
     def select_conversation(self, conversation_id: int, title: str) -> None:
         """Load selected conversation into working memory and chat buffer."""
+        self._load_generation += 1
+        gen = self._load_generation
+        if bool(self.props.is_busy):
+            self.cancel_stream()
         self.props.active_conversation_id = conversation_id
         self.props.active_conversation_title = title
         self.props.dropdown_open = False
@@ -185,13 +201,14 @@ class AssistantViewModel(GObject.Object):
 
         def _load() -> None:
             msgs = self._conv_svc.load_messages(conversation_id)
-            self._bridge.run_on_main(self._apply_loaded_messages, msgs)
+            self._bridge.run_on_main(self._apply_loaded_messages, msgs, gen)
 
         self._bridge.submit(self._run_sync(_load))
 
     def delete_conversation(self, conversation_id: int) -> None:
         """Optimistically delete a conversation and refresh lists."""
         if int(self.props.active_conversation_id) == conversation_id:
+            self._load_generation += 1
             self.props.active_conversation_id = 0
             self.props.active_conversation_title = "New Conversation"
             self.active_messages = []
@@ -222,6 +239,8 @@ class AssistantViewModel(GObject.Object):
 
     def run_search(self, query: str) -> None:
         """Run async FTS5 search from the Search panel."""
+        self._search_generation += 1
+        gen = self._search_generation
         self.props.search_query = query
         if not query.strip():
             self.search_hits = []
@@ -230,7 +249,7 @@ class AssistantViewModel(GObject.Object):
 
         async def _do_search() -> None:
             hits = await self._search_svc.search(query, limit=25)
-            self._bridge.run_on_main(self._apply_search_hits, hits)
+            self._bridge.run_on_main(self._apply_search_hits, hits, gen)
 
         self._bridge.submit(_do_search())
 
@@ -240,6 +259,8 @@ class AssistantViewModel(GObject.Object):
         if not clean or bool(self.props.is_busy):
             return
 
+        self._stream_generation += 1
+        gen = self._stream_generation
         self.props.is_busy = True
         self.props.error_text = ""
         self._stream_chunks = []
@@ -250,10 +271,10 @@ class AssistantViewModel(GObject.Object):
         conv_id: int | None = int(self.props.active_conversation_id) or None
 
         def _on_token(token: str) -> None:
-            self._bridge.run_on_main(self._append_token, token)
+            self._bridge.run_on_main(self._append_token, token, gen)
 
         def _on_conv_ready(resolved_id: int) -> None:
-            self._bridge.run_on_main(self._set_active_conv_id, resolved_id)
+            self._bridge.run_on_main(self._set_active_conv_id, resolved_id, gen)
 
         async def _send() -> None:
             try:
@@ -266,21 +287,22 @@ class AssistantViewModel(GObject.Object):
                     ),
                     timeout=60.0,
                 )
-                self._bridge.run_on_main(self._finish_send, "")
+                self._bridge.run_on_main(self._finish_send, "", gen)
             except asyncio.TimeoutError:
                 self._bridge.run_on_main(
-                    self._finish_send, "Request timed out. Please try again."
+                    self._finish_send, "Request timed out. Please try again.", gen
                 )
             except asyncio.CancelledError:
-                self._bridge.run_on_main(self._finish_send, "")
+                self._bridge.run_on_main(self._finish_send, "", gen)
                 raise
             except Exception as exc:
-                self._bridge.run_on_main(self._finish_send, str(exc))
+                self._bridge.run_on_main(self._finish_send, str(exc), gen)
 
         self._active_stream_future = self._bridge.submit(_send())
 
     def cancel_stream(self) -> None:
         """Cancel in-flight assistant stream."""
+        self._stream_generation += 1
         if self._active_stream_future is not None and not self._active_stream_future.done():
             self._active_stream_future.cancel()
         self.props.is_busy = False
@@ -315,6 +337,8 @@ class AssistantViewModel(GObject.Object):
         self.props.auto_memory_enabled = enabled
         if self._memory_svc is not None:
             self._memory_svc.auto_memory_enabled = enabled
+        if self._profile_repo is not None:
+            self._profile_repo.set("auto_memory_enabled", "1" if enabled else "0")
 
     def has_provider_secret(self, provider_name: str) -> bool:
         """Return whether an API key is currently stored for the given provider."""
@@ -397,11 +421,17 @@ class AssistantViewModel(GObject.Object):
         self.old_conversations = items[: self._old_limit]
         self._emit_lists_changed()
 
-    def _apply_search_hits(self, hits: list[SearchHit]) -> None:
+    def _apply_search_hits(self, hits: list[SearchHit], gen: int | None = None) -> None:
+        if gen is not None and gen != self._search_generation:
+            return
         self.search_hits = hits
         self._emit_lists_changed()
 
-    def _apply_loaded_messages(self, msgs: list[Message]) -> None:
+    def _apply_loaded_messages(
+        self, msgs: list[Message], gen: int | None = None
+    ) -> None:
+        if gen is not None and gen != self._load_generation:
+            return
         self.active_messages = msgs
         for cb in self._on_conversation_loaded:
             cb(msgs)
@@ -411,15 +441,21 @@ class AssistantViewModel(GObject.Object):
         for cb in self._on_memories_changed:
             cb()
 
-    def _set_active_conv_id(self, conv_id: int) -> None:
+    def _set_active_conv_id(self, conv_id: int, gen: int | None = None) -> None:
+        if gen is not None and gen != self._stream_generation:
+            return
         self.props.active_conversation_id = conv_id
 
-    def _append_token(self, token: str) -> None:
+    def _append_token(self, token: str, gen: int | None = None) -> None:
+        if gen is not None and gen != self._stream_generation:
+            return
         self._stream_chunks.append(token)
         for cb in self._on_token_callbacks:
             cb(token)
 
-    def _finish_send(self, error_msg: str) -> None:
+    def _finish_send(self, error_msg: str, gen: int | None = None) -> None:
+        if gen is not None and gen != self._stream_generation:
+            return
         if self._stream_chunks:
             self.props.streaming_text = "".join(self._stream_chunks)
         self.props.is_busy = False

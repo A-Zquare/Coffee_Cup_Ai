@@ -38,13 +38,13 @@ uninstall-extension:
 	-update-desktop-database "$(APP_DIR)"
 
 run:
-	$(PYTHON) -m mini_ai_panel.main
+	$(PYTHON) -m coffee_ai_panel.main
 
 run-hidden:
-	$(PYTHON) -m mini_ai_panel.main --hidden
+	$(PYTHON) -m coffee_ai_panel.main --hidden
 
 test:
-	$(PYTHON) -m pytest --cov=mini_ai_panel --cov-fail-under=80
+	$(PYTHON) -m pytest --cov=coffee_ai_panel --cov-fail-under=80
 
 lint:
 	.venv/bin/ruff check .

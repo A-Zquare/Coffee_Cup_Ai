@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gettext
 import re
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ from coffee_ai_panel.ui.panels.todo_panel import TodoPanel  # noqa: E402
 from coffee_ai_panel.ui.viewmodels.assistant_vm import AssistantViewModel  # noqa: E402
 from coffee_ai_panel.ui.widgets.markdown_view import (  # noqa: E402
     _populate_structured_body,
-    _to_safe_pango,
+    _set_safe_markup,
 )
 
 _ = gettext.gettext
@@ -39,7 +40,7 @@ _DONATE_QR_PATH = Path(__file__).resolve().parent / "assets" / "donate-upi-qr.pn
 _UPI_ID = "adithyen@kotakbank"
 _REPO_URL = "https://github.com/A-Zquare/Coffee_Cup_Ai"
 _PROVIDERS = tuple(preset.name for preset in PROVIDER_CATALOG)
-MAX_VISIBLE_MESSAGES = 50
+MAX_VISIBLE_MESSAGES = 20
 
 
 class PromptComposerProxy:
@@ -55,13 +56,59 @@ class PromptComposerProxy:
         self._scroll = multi_scroll
         self._multi = multi_view
         self._syncing = False
+        self._anim_id: int = 0
+        self._anim_height: int = 38
 
     def is_multi(self) -> bool:
         return bool(self._scroll.get_visible())
 
-    def _show_mode(self, multi: bool) -> None:
-        self._single.set_visible(not multi)
-        self._scroll.set_visible(multi)
+    def _animate_scroll_height(self, target_h: int, on_done: Any = None) -> None:
+        if self._anim_id:
+            GLib.source_remove(self._anim_id)
+            self._anim_id = 0
+        start_h = self._anim_height
+        step = 0
+        total_steps = 4
+
+        def _tick() -> bool:
+            nonlocal step
+            step += 1
+            t = step / total_steps
+            eased = 1.0 - (1.0 - t) ** 2
+            h = round(start_h + (target_h - start_h) * eased)
+            self._anim_height = h
+            self._scroll.set_size_request(-1, h)
+            if step >= total_steps:
+                self._anim_id = 0
+                if on_done is not None:
+                    on_done()
+                return False
+            return True
+
+        self._anim_id = GLib.timeout_add(24, _tick)
+
+    def _show_mode(self, multi: bool, animate: bool = True) -> None:
+        if multi:
+            self._single.set_visible(False)
+            self._scroll.set_visible(True)
+            if animate:
+                self._anim_height = 38
+                self._scroll.set_size_request(-1, 38)
+                self._animate_scroll_height(96)
+            else:
+                self._anim_height = 96
+                self._scroll.set_size_request(-1, 96)
+        else:
+            if animate and self._scroll.get_visible():
+                def _finish_hide() -> None:
+                    self._scroll.set_visible(False)
+                    self._single.set_visible(True)
+
+                self._animate_scroll_height(36, on_done=_finish_hide)
+            else:
+                self._scroll.set_visible(False)
+                self._single.set_visible(True)
+                self._anim_height = 36
 
     def get_text(self) -> str:
         if self.is_multi():
@@ -73,10 +120,10 @@ class PromptComposerProxy:
     def set_text(self, value: str) -> None:
         self._syncing = True
         try:
-            use_multi = "\n" in value or len(value) >= 40
+            use_multi = "\n" in value or len(value) >= 44
             self._single.set_text("" if use_multi else value)
             self._multi.get_buffer().set_text(value if use_multi else "")
-            self._show_mode(use_multi)
+            self._show_mode(use_multi, animate=False)
         finally:
             self._syncing = False
 
@@ -88,11 +135,11 @@ class PromptComposerProxy:
         if self._syncing:
             return
         txt = self._single.get_text()
-        if "\n" in txt or len(txt) >= 40:
+        if "\n" in txt or len(txt) >= 44:
             self._syncing = True
             try:
                 self._multi.get_buffer().set_text(txt)
-                self._show_mode(True)
+                self._show_mode(True, animate=True)
                 self._multi.grab_focus()
                 buf = self._multi.get_buffer()
                 buf.place_cursor(buf.get_end_iter())
@@ -105,11 +152,11 @@ class PromptComposerProxy:
         buf = self._multi.get_buffer()
         start, end = buf.get_bounds()
         txt = buf.get_text(start, end, False)
-        if "\n" not in txt and len(txt) < 36:
+        if "\n" not in txt and len(txt) < 38:
             self._syncing = True
             try:
                 self._single.set_text(txt)
-                self._show_mode(False)
+                self._show_mode(False, animate=False)
                 self._single.grab_focus()
                 self._single.set_position(-1)
             finally:
@@ -162,6 +209,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self.add_css_class("coffe-cup-ai-window")
         self.connect("close-request", self._on_close_request)
         self.connect("notify::visible", self._on_visible_changed)
+        self.connect("destroy", self._on_destroy)
 
         self._toast_overlay = Adw.ToastOverlay()
         self.set_content(self._toast_overlay)
@@ -182,6 +230,22 @@ class AssistantWindow(Adw.ApplicationWindow):
     def allow_close_exit(self) -> None:
         """Permit window destruction during explicit Quit."""
         self._allow_quit = True
+
+    def _on_destroy(self, _widget: Gtk.Widget) -> None:
+        for attr in (
+            "_search_timeout_id",
+            "_scroll_idle_id",
+            "_scroll_timeout_id",
+            "_typing_timer_id",
+        ):
+            src_id = getattr(self, attr, 0)
+            if src_id:
+                GLib.source_remove(src_id)
+                setattr(self, attr, 0)
+        anim_id = getattr(getattr(self, "prompt_entry", None), "_anim_id", 0)
+        if anim_id:
+            GLib.source_remove(anim_id)
+            self.prompt_entry._anim_id = 0
 
     def get_transcript_text(self) -> str:
         """Return plain-text representation of the visible chat transcript."""
@@ -390,6 +454,7 @@ class AssistantWindow(Adw.ApplicationWindow):
         self._onboard_hint.set_wrap(True)
 
         self._onboard_key = Gtk.Entry()
+        self._onboard_key.set_visibility(False)
         self._onboard_key.set_property("placeholder-text", _("Paste your API key here..."))
 
         def _sync_hint(_dd: object = None, _pspec: object = None) -> None:
@@ -629,6 +694,11 @@ class AssistantWindow(Adw.ApplicationWindow):
         if self.get_visible():
             self._scroll_to_bottom()
             GLib.idle_add(lambda: self.prompt_entry.grab_focus() and False)
+        else:
+            app = self.get_application()
+            trim_fn = getattr(app, "_trim_memory", None)
+            if callable(trim_fn):
+                GLib.idle_add(lambda: trim_fn() and False)
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
         if self._allow_quit:
@@ -647,10 +717,10 @@ class AssistantWindow(Adw.ApplicationWindow):
         if ctrl and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self._on_send_clicked(self.prompt_entry)
             return True
-        if ctrl and keyval == Gdk.KEY_n:
+        if ctrl and keyval in (Gdk.KEY_n, Gdk.KEY_N):
             self._on_new_clicked(self.new_button)
             return True
-        if ctrl and keyval == Gdk.KEY_k:
+        if ctrl and keyval in (Gdk.KEY_k, Gdk.KEY_K):
             self._open_search_tab()
             return True
         if ctrl and keyval == Gdk.KEY_comma:
@@ -756,12 +826,21 @@ class AssistantWindow(Adw.ApplicationWindow):
                     bubble.append(structured)
                     bubble._coffee_raw_text = full
                 else:
-                    self._active_stream_label.set_markup(_to_safe_pango(full))
+                    _set_safe_markup(self._active_stream_label, full)
                 if self._transcript_entries:
                     self._transcript_entries[-1] = f"{_('Coffee')}: {full}"
                 self.coffee_pet.set_state("happy")
                 self._scroll_to_bottom()
             else:
+                if self._active_stream_label is not None:
+                    bubble = self._active_stream_label.get_parent()
+                    if isinstance(bubble, Gtk.Widget) and bubble.get_parent() is self.chat_box:
+                        self.chat_box.remove(bubble)
+                    if (
+                        self._transcript_entries
+                        and self._transcript_entries[-1] == f"{_('Coffee')}: "
+                    ):
+                        self._transcript_entries.pop()
                 self._refresh_empty_state()
             self._active_stream_label = None
             self._active_stream_chunks = []
@@ -852,12 +931,18 @@ class AssistantWindow(Adw.ApplicationWindow):
             copy_btn.add_css_class("flat")
             copy_btn.add_css_class("mini-ai-copy-btn")
             copy_btn.set_tooltip_text(_("Copy response"))
-            copy_btn.connect(
-                "clicked",
-                lambda _b, b=bubble, lbl=body_lbl: self._copy_text(
-                    getattr(b, "_coffee_raw_text", "") or lbl.get_text()
-                ),
-            )
+            bubble_ref = weakref.ref(bubble)
+            lbl_ref = weakref.ref(body_lbl)
+
+            def _on_copy(_b: Gtk.Button, br=bubble_ref, lr=lbl_ref) -> None:
+                b_obj = br()
+                l_obj = lr()
+                raw = getattr(b_obj, "_coffee_raw_text", "") if b_obj is not None else ""
+                if not raw and l_obj is not None:
+                    raw = l_obj.get_text()
+                self._copy_text(raw)
+
+            copy_btn.connect("clicked", _on_copy)
             top_row.append(copy_btn)
 
         bubble.append(top_row)
@@ -1070,8 +1155,6 @@ class AssistantWindow(Adw.ApplicationWindow):
             listbox.append(Gtk.Label(label=_("No matching results"), xalign=0))
             return
         for hit in hits:
-            btn = Gtk.Button(hexpand=True)
-            btn.add_css_class("flat")
             vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
             hit_title = " ".join(f"[{hit.source_type}] {hit.title}".split())
             title_lbl = Gtk.Label(label=hit_title, xalign=0)
@@ -1085,15 +1168,19 @@ class AssistantWindow(Adw.ApplicationWindow):
             sub.add_css_class("mini-ai-row-subtitle")
             vbox.append(title_lbl)
             vbox.append(sub)
-            btn.set_child(vbox)
             if hit.conversation_id is not None:
+                btn = Gtk.Button(hexpand=True)
+                btn.add_css_class("flat")
+                btn.set_child(vbox)
                 btn.connect(
                     "clicked",
-                    lambda _b, cid=hit.conversation_id, t=hit.title: self._vm.select_conversation(
-                        cid, t
+                    lambda _b, cid=hit.conversation_id, t=hit.title: (
+                        self._vm.select_conversation(cid, t)
                     ),
                 )
-            listbox.append(btn)
+                listbox.append(btn)
+            else:
+                listbox.append(vbox)
 
     def _is_open_on(self, bucket: ConversationBucket) -> bool:
         return bool(self._vm.props.dropdown_open) and str(self._vm.props.active_tab) == bucket.value

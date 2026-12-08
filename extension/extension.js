@@ -90,7 +90,7 @@ export default class MiniAIPanelExtension extends Extension {
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
-        if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('coffee') && !title.includes('coffee'))
+        if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('io.github.coffe-cup-ai') && title !== 'coffee')
             return;
         let alive = true;
         let attempts = 0;
@@ -130,7 +130,7 @@ export default class MiniAIPanelExtension extends Extension {
                     Object.assign(actor, {scale_x: 1.0, scale_y: 1.0, translation_y: 0, opacity: 0});
                     actor.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
                 }
-            } catch (_e) { return cleanup(); }
+            } catch (_e) { if (initActor && alive) initActor.opacity = 255; return cleanup(); }
             return cleanup();
         };
         const tid = GLib.timeout_add(GLib.PRIORITY_HIGH, 16, () => {

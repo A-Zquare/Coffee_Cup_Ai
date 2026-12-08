@@ -93,6 +93,7 @@ def build_settings_dialog(
     key_status_label = Gtk.Label(xalign=0)
     key_status_label.add_css_class("mini-ai-row-subtitle")
     key_entry = Gtk.Entry()
+    key_entry.set_visibility(False)
     key_entry.set_property("placeholder-text", _("Enter API Key"))
 
     syncing_ui = False
@@ -345,7 +346,11 @@ def build_settings_dialog(
         _("Do not save new facts or send profile memory in this session."),
     )
 
+    syncing_privacy = False
+
     def _on_privacy_changed(_sw: Gtk.Switch, _p: object) -> None:
+        if syncing_privacy:
+            return
         vm.set_privacy_settings(
             share_profile=share_sw.get_active(),
             redact_secrets=redact_sw.get_active(),
@@ -378,19 +383,27 @@ def build_settings_dialog(
         privacy_page.append(widget)
 
     def _refresh_settings_state() -> None:
+        nonlocal syncing_ui, syncing_privacy
         active_provider = str(vm.props.active_provider_name)
         if active_provider in _PROVIDERS:
             syncing_ui = True
-            provider_combo.set_selected(_PROVIDERS.index(active_provider))
+            try:
+                provider_combo.set_selected(_PROVIDERS.index(active_provider))
+            finally:
+                syncing_ui = False
         _sync_provider_widgets(use_vm_model=True)
 
         prof_view.get_buffer().set_text(vm.get_profile_summary())
         auto_switch.set_active(bool(vm.props.auto_memory_enabled))
 
         priv = vm.get_privacy_settings()
-        redact_sw.set_active(priv.redact_secrets_outbound)
-        share_sw.set_active(priv.share_profile_memory)
-        private_sw.set_active(priv.private_chat_mode)
+        syncing_privacy = True
+        try:
+            redact_sw.set_active(priv.redact_secrets_outbound)
+            share_sw.set_active(priv.share_profile_memory)
+            private_sw.set_active(priv.private_chat_mode)
+        finally:
+            syncing_privacy = False
 
         child = mcp_rows_box.get_first_child()
         while child is not None:

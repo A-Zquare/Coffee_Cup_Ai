@@ -13,6 +13,7 @@ from coffee_ai_panel.domain.exceptions import OptimisticRollbackError, Persisten
 from coffee_ai_panel.domain.models import Conversation, Message, MessageRole, SyncStatus
 
 _T = TypeVar("_T")
+_MAX_CACHED_CONVERSATIONS = 20
 
 
 def estimate_tokens(text: str) -> int:
@@ -53,6 +54,8 @@ class OptimisticStateCoordinator:
         self._on_error = on_error
         self.state = OptimisticConversationState()
         self._id_map: dict[int, int] = {}
+        self._deleted_temp_ids: set[int] = set()
+        self._max_cached_conversations = _MAX_CACHED_CONVERSATIONS
 
     def resolve_conversation_id(self, conversation_id: int) -> int:
         """Map a temporary negative ID to its committed SQLite ID if available."""
@@ -78,6 +81,7 @@ class OptimisticStateCoordinator:
         )
         self.state.recent_conversations.insert(0, optimistic)
         self.state.messages_by_conversation[temp_id] = []
+        self._touch_cache(temp_id)
 
         async def _persist() -> Conversation:
             try:
@@ -85,6 +89,15 @@ class OptimisticStateCoordinator:
             except Exception as exc:
                 self._rollback_conversation(temp_id, str(exc))
                 raise OptimisticRollbackError(f"Failed to persist conversation: {exc}") from exc
+
+            if temp_id in self._deleted_temp_ids:
+                self._deleted_temp_ids.discard(temp_id)
+                self.state.messages_by_conversation.pop(temp_id, None)
+                try:
+                    await asyncio.to_thread(self._conv_repo.delete, saved.id)
+                except PersistenceError:
+                    pass
+                return saved
 
             self._id_map[temp_id] = saved.id
             optimistic.id = saved.id
@@ -94,6 +107,7 @@ class OptimisticStateCoordinator:
             for msg in msgs:
                 msg.conversation_id = saved.id
             existing.extend(msgs)
+            self._touch_cache(saved.id)
             return saved
 
         task = self._track_task(asyncio.create_task(_persist()))
@@ -124,6 +138,7 @@ class OptimisticStateCoordinator:
         )
         bucket = self.state.messages_by_conversation.setdefault(resolved_conv_id, [])
         bucket.append(optimistic)
+        self._touch_cache(resolved_conv_id)
         self._promote_recent_conversation(resolved_conv_id, content[:120], ts)
 
         async def _persist() -> Message:
@@ -171,6 +186,8 @@ class OptimisticStateCoordinator:
         if removed_idx >= 0:
             self.state.recent_conversations.pop(removed_idx)
         removed_msgs = self.state.messages_by_conversation.pop(resolved_id, None)
+        if resolved_id < 0:
+            self._deleted_temp_ids.add(resolved_id)
 
         async def _persist_delete() -> None:
             if resolved_id < 0:
@@ -194,11 +211,13 @@ class OptimisticStateCoordinator:
         """Return cached working messages or hydrate from SQLite if missing."""
         resolved_id = self.resolve_conversation_id(conversation_id)
         if resolved_id in self.state.messages_by_conversation:
+            self._touch_cache(resolved_id)
             return list(self.state.messages_by_conversation[resolved_id])
         if resolved_id < 0:
             return []
         loaded = self._msg_repo.list_recent_for_context(resolved_id, limit)
         self.state.messages_by_conversation[resolved_id] = list(loaded)
+        self._touch_cache(resolved_id)
         return loaded
 
     async def flush(self) -> None:
@@ -241,6 +260,23 @@ class OptimisticStateCoordinator:
     def _notify_error(self, message: str) -> None:
         if self._on_error is not None:
             self._on_error(message)
+
+    def _touch_cache(self, conversation_id: int) -> None:
+        bucket = self.state.messages_by_conversation.pop(conversation_id, None)
+        if bucket is not None:
+            self.state.messages_by_conversation[conversation_id] = bucket
+        while len(self.state.messages_by_conversation) > self._max_cached_conversations:
+            evict_id = next(
+                (
+                    cid
+                    for cid in self.state.messages_by_conversation
+                    if cid != conversation_id and cid > 0
+                ),
+                None,
+            )
+            if evict_id is None:
+                break
+            self.state.messages_by_conversation.pop(evict_id, None)
 
     def _track_task(self, task: asyncio.Task[_T]) -> asyncio.Task[_T]:
         self.state.pending_tasks.add(task)

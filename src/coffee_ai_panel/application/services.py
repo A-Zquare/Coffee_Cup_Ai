@@ -166,6 +166,14 @@ class ChatService:
         self._todo_svc = todo_service
         self.redact_secrets_outbound: bool = True
         self.private_chat_mode: bool = False
+        self._background_tasks: set[asyncio.Task[None]] = set()
+
+    def cancel_background_tasks(self) -> None:
+        """Cancel any in-flight post-turn background tasks."""
+        for task in list(self._background_tasks):
+            if not task.done():
+                task.cancel()
+        self._background_tasks.clear()
 
     def set_provider(self, provider: AIProviderProtocol) -> None:
         """Switch active AI provider adapter."""
@@ -195,12 +203,13 @@ class ChatService:
             active_id = self._optimistic.resolve_conversation_id(conversation_id)
 
         cached = self._optimistic.load_working_messages(active_id)
-        outbound_text = (
+        redacted_user_text = (
             redact_outbound_secrets(clean_text)[0]
             if self.redact_secrets_outbound
             else clean_text
         )
-        if self._mcp_registry is not None:
+        outbound_text = redacted_user_text
+        if self._mcp_registry is not None and not self.private_chat_mode:
             try:
                 tool_ctx = await self._mcp_registry.gather_tool_context(outbound_text)
                 if tool_ctx:
@@ -215,6 +224,7 @@ class ChatService:
             cached,
             max_context_tokens=self._provider.capabilities().context_length,
             include_profile=not self.private_chat_mode,
+            include_memories=not self.private_chat_mode,
         )
         prompt_messages = context.to_prompt_messages(outbound_text)
 
@@ -271,9 +281,11 @@ class ChatService:
         if not self.private_chat_mode:
             await asyncio.to_thread(
                 self._memory.extract_and_store_memories,
-                clean_text,
+                redacted_user_text,
                 saved_user_msg.id,
             )
+
+        bg_provider = self._provider
 
         async def _post_turn_background() -> None:
             if not cached and assistant_text.strip():
@@ -291,7 +303,7 @@ class ChatService:
                             content=f"User: {clean_text[:300]}\nAssistant: {assistant_text[:300]}",
                         ),
                     ]
-                    raw_title = await self._provider.complete_chat(title_prompt)
+                    raw_title = await bg_provider.complete_chat(title_prompt)
                     ai_title = " ".join(raw_title.strip().strip("\"'`").split())[:48]
                     if ai_title:
                         await asyncio.to_thread(self._conv_repo.rename, resolved_conv_id, ai_title)
@@ -305,21 +317,22 @@ class ChatService:
             if not self.private_chat_mode:
                 try:
                     await self._memory.extract_memories_with_ai(
-                        clean_text,
+                        redacted_user_text,
                         assistant_text,
                         saved_user_msg.id,
-                        self._provider,
+                        bg_provider,
                     )
                 except Exception as exc:
                     logging.getLogger(__name__).debug(
                         "Background AI memory extraction skipped: %s", exc
                     )
-            try:
-                await self._memory.maybe_refresh_summary(resolved_conv_id, self._provider)
-            except Exception as exc:
-                logging.getLogger(__name__).debug("Background summary refresh skipped: %s", exc)
+                try:
+                    await self._memory.maybe_refresh_summary(resolved_conv_id, bg_provider)
+                except Exception as exc:
+                    logging.getLogger(__name__).debug(
+                        "Background summary refresh skipped: %s", exc
+                    )
 
-        self._background_tasks: set[asyncio.Task[None]] = getattr(self, "_background_tasks", set())
         bg_task = asyncio.create_task(_post_turn_background())
         self._background_tasks.add(bg_task)
         bg_task.add_done_callback(self._background_tasks.discard)

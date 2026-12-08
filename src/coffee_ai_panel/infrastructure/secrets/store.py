@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import logging
 import os
@@ -203,16 +201,20 @@ class SecretServiceStore:
             return
 
     def _derive_fernet(self) -> Fernet:
-        seed = "|".join(
-            [
-                str(os.getuid()),
-                os.environ.get("XDG_SESSION_ID", ""),
-                os.environ.get("DBUS_SESSION_BUS_ADDRESS", ""),
-                str(self._fallback_path),
-            ]
-        ).encode("utf-8")
-        digest = hashlib.sha256(seed).digest()
-        return Fernet(base64.urlsafe_b64encode(digest))
+        assert self._fallback_path is not None
+        key_path = self._fallback_path.with_suffix(".key")
+        if key_path.is_file():
+            key_bytes = key_path.read_bytes().strip()
+            return Fernet(key_bytes)
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        key_bytes = Fernet.generate_key()
+        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, key_bytes)
+        finally:
+            os.close(fd)
+        key_path.chmod(0o600)
+        return Fernet(key_bytes)
 
     def _read_from_encrypted_fallback(self, name: str) -> str | None:
         if self._fallback_path is None or not self._fallback_path.is_file():

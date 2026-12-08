@@ -225,3 +225,83 @@ async def test_ai_memory_extraction_and_identity_restrictions(tmp_path: Path) ->
         assert len(ctx.retrieved_memories) >= 2
     finally:
         manager.close_all()
+
+
+async def test_optimistic_delete_temp_before_persist_and_cache_bound(tmp_path: Path) -> None:
+    import asyncio
+
+    manager = SQLiteConnectionManager(tmp_path / "opt_race.db")
+    MigrationRunner(manager, MIGRATIONS_DIR).apply_pending()
+    try:
+        conv_repo = SQLiteConversationRepository(manager)
+        msg_repo = SQLiteMessageRepository(manager)
+        coord = OptimisticStateCoordinator(conv_repo, msg_repo)
+
+        conv, create_task = coord.create_conversation_optimistic("Race Chat")
+        temp_id = conv.id
+        assert temp_id < 0
+        await coord.delete_conversation_optimistic(temp_id)
+        await create_task
+
+        assert all(c.title != "Race Chat" for c in coord.state.recent_conversations)
+        assert temp_id not in coord.state.messages_by_conversation
+        assert conv_repo.list_recent(0) == []
+
+        for idx in range(25):
+            saved = conv_repo.create(f"Conv {idx}")
+            coord.load_working_messages(saved.id)
+        assert len(coord.state.messages_by_conversation) <= 20
+        await coord.flush()
+    finally:
+        manager.close_all()
+
+
+async def test_private_chat_mode_redaction_and_cancel_bg_tasks(tmp_path: Path) -> None:
+    import asyncio
+
+    class _FakeMCP:
+        def __init__(self) -> None:
+            self.called = False
+
+        async def gather_tool_context(self, _q: str) -> str:
+            self.called = True
+            return "[Network Search MCP]: leaked"
+
+    manager = SQLiteConnectionManager(tmp_path / "priv.db")
+    MigrationRunner(manager, MIGRATIONS_DIR).apply_pending()
+    try:
+        conv_repo = SQLiteConversationRepository(manager)
+        msg_repo = SQLiteMessageRepository(manager)
+        sum_repo = SQLiteSummaryRepository(manager)
+        mem_repo = SQLiteMemoryRepository(manager)
+        mem_repo.upsert("name", "User's name is Alice", 0.9, None)
+
+        coord = OptimisticStateCoordinator(conv_repo, msg_repo)
+        memory_svc = MemoryService(msg_repo, sum_repo, mem_repo)
+        mcp = _FakeMCP()
+        chat_svc = ChatService(coord, memory_svc, FakeProvider(), conv_repo, mcp_registry=mcp)
+        chat_svc.private_chat_mode = True
+
+        tokens: list[str] = []
+        await chat_svc.send_message(
+            None, "My name is Bob and secret sk-1234567890abcdef123456", on_token=tokens.append
+        )
+        assert not mcp.called
+        chat_svc.cancel_background_tasks()
+        await asyncio.sleep(0.05)
+
+        # Memory extraction was skipped in private mode; Alice remains untouched
+        all_mems = mem_repo.list_all()
+        assert all("Bob" not in m.content for m in all_mems)
+
+        # Non-private mode with secret redaction should not store raw secret in memories
+        chat_svc.private_chat_mode = False
+        chat_svc.redact_secrets_outbound = True
+        await chat_svc.send_message(
+            None, "Remember I prefer sk-1234567890abcdef123456", on_token=tokens.append
+        )
+        await asyncio.gather(*list(chat_svc._background_tasks), return_exceptions=True)
+        assert all("sk-1234567890abcdef123456" not in m.content for m in mem_repo.list_all())
+        await coord.flush()
+    finally:
+        manager.close_all()

@@ -21,6 +21,11 @@ _DDG_SNIPPET_RE = re.compile(
     r'class="result__snippet"[^>]*>(.*?)</(?:a|div|span)>',
     re.DOTALL,
 )
+_NETWORK_SEARCH_INTENT_RE = re.compile(
+    r"(?:@search\b|\bmcp\b|\bweb\s+search\b|\bsearch\s+(?:online|the\s+web|for)\b"
+    r"|\blook\s*up\b|\blookup\b|\b(?:latest|current|recent|breaking)\s+news\b)",
+    re.IGNORECASE,
+)
 
 DEFAULT_INTEGRATIONS: tuple[MCPIntegration, ...] = (
     MCPIntegration(
@@ -91,15 +96,27 @@ class MCPIntegrationRegistry:
 
     def list_scoped_files(self, limit: int = 25, subdir: str = "") -> list[str]:
         """Safely list top-level files inside the approved folder or a safe subfolder."""
-        base = Path(self.get_allowed_dir()).expanduser().resolve()
-        target = (base / subdir).resolve() if subdir else base
-        if not target.is_dir() or (base not in target.parents and target != base):
+        try:
+            base = Path(self.get_allowed_dir()).expanduser().resolve()
+            target = (base / subdir).resolve() if subdir else base
+            if not target.is_dir() or (base not in target.parents and target != base):
+                return []
+            raw_entries = sorted(target.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
             return []
+
         entries: list[str] = []
-        for entry in sorted(target.iterdir(), key=lambda p: p.name.lower()):
+        for entry in raw_entries:
             if entry.name.startswith("."):
                 continue
-            suffix = "/" if entry.is_dir() else ""
+            try:
+                if entry.is_symlink():
+                    resolved_entry = entry.resolve(strict=True)
+                    if base not in resolved_entry.parents and resolved_entry != base:
+                        continue
+                suffix = "/" if entry.is_dir() else ""
+            except OSError:
+                continue
             entries.append(f"{entry.name}{suffix}")
             if len(entries) >= limit:
                 break
@@ -141,21 +158,7 @@ class MCPIntegrationRegistry:
             else:
                 chunks.append(f"[File Manager MCP ({scope_path})]: (empty or not found)")
 
-        if "network_search" in enabled_ids and any(
-            kw in q_lower
-            for kw in (
-                "@search",
-                "search",
-                "mcp",
-                "latest",
-                "current",
-                "news",
-                "upcoming",
-                "today",
-                "2025",
-                "2026",
-            )
-        ):
+        if "network_search" in enabled_ids and _NETWORK_SEARCH_INTENT_RE.search(user_query):
             snippet = await self._quick_web_lookup(user_query)
             if snippet:
                 chunks.append(f"[Network Search MCP]: {snippet}")

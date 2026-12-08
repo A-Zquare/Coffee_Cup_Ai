@@ -148,3 +148,42 @@ def test_default_migrations_dir_resolves_without_name_error() -> None:
 
     resolved = _default_migrations_dir()
     assert resolved.name == "migrations"
+
+
+async def test_mcp_search_triggers_and_symlink_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pytest
+
+    manager = SQLiteConnectionManager(tmp_path / "mcp_guard.db")
+    MigrationRunner(manager, MIGRATIONS_DIR).apply_pending()
+    try:
+        profile_repo = SQLiteUserProfileRepository(manager)
+        mcp = MCPIntegrationRegistry(profile_repo=profile_repo)
+        allowed = tmp_path / "allowed"
+        allowed.mkdir()
+        (allowed / "ok.txt").write_text("hi", encoding="utf-8")
+        outside = tmp_path / "outside.txt"
+        outside.write_text("secret", encoding="utf-8")
+        (allowed / "escape").symlink_to(outside)
+        mcp.set_allowed_dir(str(allowed))
+
+        listed = mcp.list_scoped_files()
+        assert listed == ["ok.txt"]
+
+        called_queries: list[str] = []
+
+        async def _fake_lookup(query: str) -> str:
+            called_queries.append(query)
+            return "mocked result"
+
+        monkeypatch.setattr(mcp, "_quick_web_lookup", _fake_lookup)
+        assert await mcp.gather_tool_context("What happened in 2025 or today?") == ""
+        assert await mcp.gather_tool_context("What is the current time?") == ""
+        assert called_queries == []
+
+        out = await mcp.gather_tool_context("@search latest news on Python")
+        assert "mocked result" in out
+        assert len(called_queries) == 1
+    finally:
+        manager.close_all()

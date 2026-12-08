@@ -72,18 +72,7 @@ class BaseHttpProvider:
 
     def validate_config(self) -> None:
         """Validate provider configuration and credential availability."""
-        if not self._model.strip():
-            raise ProviderError(f"Model must be configured for provider '{self._name}'.")
-        if not self._base_url.startswith("https://"):
-            raise ProviderError(f"Provider '{self._name}' base URL must use HTTPS.")
-        try:
-            key = self._secret_store.get_secret(self._name)
-        except SecretNotFoundError as exc:
-            raise AuthenticationError(
-                f"Missing API key for provider '{self._name}' in secret store."
-            ) from exc
-        if not key.strip():
-            raise AuthenticationError(f"Empty API key for provider '{self._name}'.")
+        self._get_api_key()
 
     def _build_client(self) -> tuple[httpx.AsyncClient, bool]:
         if self._external_client is not None:
@@ -103,8 +92,19 @@ class BaseHttpProvider:
             self._shared_client = None
 
     def _get_api_key(self) -> str:
-        self.validate_config()
-        return self._secret_store.get_secret(self._name)
+        if not self._model.strip():
+            raise ProviderError(f"Model must be configured for provider '{self._name}'.")
+        if not self._base_url.startswith("https://"):
+            raise ProviderError(f"Provider '{self._name}' base URL must use HTTPS.")
+        try:
+            key = self._secret_store.get_secret(self._name)
+        except SecretNotFoundError as exc:
+            raise AuthenticationError(
+                f"Missing API key for provider '{self._name}' in secret store."
+            ) from exc
+        if not key.strip():
+            raise AuthenticationError(f"Empty API key for provider '{self._name}'.")
+        return key
 
 
 class OpenAICompatibleProvider(BaseHttpProvider):
@@ -208,7 +208,8 @@ class OpenAICompatibleProvider(BaseHttpProvider):
             _raise_for_status(resp.status_code, self._name)
             try:
                 data: dict[str, Any] = resp.json()
-                return str(data["choices"][0]["message"]["content"])
+                content = data["choices"][0]["message"].get("content")
+                return str(content) if content is not None else ""
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise ProviderResponseError(f"Malformed response from '{self._name}'.") from exc
         finally:
@@ -417,10 +418,27 @@ class GeminiProvider(BaseHttpProvider):
     def _extract_text(self, json_text: str) -> str:
         try:
             parsed = json.loads(json_text)
-            candidates = parsed["candidates"]
-            parts = candidates[0]["content"]["parts"]
-            return "".join(str(part.get("text", "")) for part in parts)
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            if not isinstance(parsed, dict):
+                raise TypeError("Expected JSON object")
+            candidates = parsed.get("candidates")
+            if candidates is None:
+                if "usageMetadata" in parsed or "promptFeedback" in parsed:
+                    return ""
+                raise KeyError("candidates")
+            if not isinstance(candidates, list):
+                raise TypeError("candidates must be a list")
+            if not candidates:
+                return ""
+            content = candidates[0].get("content")
+            if not isinstance(content, dict):
+                return ""
+            parts = content.get("parts")
+            if not isinstance(parts, list):
+                return ""
+            return "".join(
+                str(part.get("text", "")) for part in parts if isinstance(part, dict)
+            )
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
             raise ProviderResponseError(f"Malformed response from '{self._name}'.") from exc
 
 

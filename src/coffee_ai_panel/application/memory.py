@@ -107,6 +107,7 @@ class MemoryService:
         system_instructions: str = DEFAULT_SYSTEM_INSTRUCTIONS,
         max_context_tokens: int | None = None,
         include_profile: bool = True,
+        include_memories: bool = True,
     ) -> MemoryContext:
         """Build bounded prompt context from all three memory tiers."""
         effective_budget = (
@@ -142,7 +143,7 @@ class MemoryService:
 
         retrieved_memories: list[LongTermMemory] = []
         mem_budget = min(remaining_tokens, effective_budget.max_memory_tokens)
-        if mem_budget > 0 and user_query.strip():
+        if include_memories and mem_budget > 0 and user_query.strip():
             candidates = list(
                 self._memory_repo.search_relevant(
                     user_query,

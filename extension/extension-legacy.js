@@ -116,7 +116,7 @@ class MiniAIPanelLegacyExtension {
             return;
         const wmClass = (win.get_wm_class() || '').toLowerCase();
         const title = (win.get_title() || '').toLowerCase();
-        if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('coffee') && !title.includes('coffee'))
+        if (!wmClass.includes('coffe-cup-ai') && !wmClass.includes('io.github.coffe-cup-ai') && title !== 'coffee')
             return;
         let alive = true;
         let attempts = 0;
@@ -130,16 +130,27 @@ class MiniAIPanelLegacyExtension {
         const unmId = win.connect('unmanaged', () => {
             alive = false;
         });
+        const cleanup = () => {
+            if (unmId) {
+                try {
+                    win.disconnect(unmId);
+                } catch (_e) { /* already unmanaged */ }
+            }
+            return GLib.SOURCE_REMOVE;
+        };
         const place = () => {
             if (!alive || ++attempts > 15) {
-                if (initActor)
+                if (initActor && alive)
                     initActor.opacity = 255;
-                return GLib.SOURCE_REMOVE;
+                return cleanup();
             }
             try {
                 const monitor = Main.layoutManager.primaryMonitor;
-                if (!monitor)
-                    return GLib.SOURCE_REMOVE;
+                if (!monitor) {
+                    if (initActor && alive)
+                        initActor.opacity = 255;
+                    return cleanup();
+                }
                 const rect = win.get_frame_rect();
                 if (rect.width <= 0)
                     return GLib.SOURCE_CONTINUE;
@@ -147,7 +158,7 @@ class MiniAIPanelLegacyExtension {
                     const a = win.get_compositor_private();
                     if (a)
                         a.opacity = 255;
-                    return GLib.SOURCE_REMOVE;
+                    return cleanup();
                 }
                 const panelHeight = Main.panel.height || 28;
                 const targetX = monitor.x + monitor.width - rect.width - 6;
@@ -166,11 +177,11 @@ class MiniAIPanelLegacyExtension {
                     actor.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
                 }
             } catch (_e) {
-                return GLib.SOURCE_REMOVE;
+                if (initActor && alive)
+                    initActor.opacity = 255;
+                return cleanup();
             }
-            if (unmId)
-                win.disconnect(unmId);
-            return GLib.SOURCE_REMOVE;
+            return cleanup();
         };
         const tid = GLib.timeout_add(GLib.PRIORITY_HIGH, 16, () => {
             const cont = place();
